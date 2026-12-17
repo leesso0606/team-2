@@ -1,567 +1,139 @@
 <!doctype html>
 <html lang="ko">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>하루안아 | 홈</title>
-    <style>
-      /* 1. 공통 색상과 글꼴. rem 단위의 기준값은 14.4px입니다. */
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>하루안아 | 홈</title>
+  <!-- 지정된 Font Awesome 종/등록 아이콘. CDN 사용 불가 시 SVG로 대체됩니다. -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" onload="document.documentElement.classList.add('fa-ready')">
+  <style>
+      /* 하루안아 메인: PC는 3열, 모바일은 중앙 화면 + 요약 순서 */
       :root {
-        --green: #245c12;
-        --line: #daddd6;
-        --paper: #f7f7f1;
-        --sleep: #a287ce;
-        --feed: #ea9c62;
-        --diaper: #6aaa80;
-        font-size: 14.4px;
-      }
-      body {
-        background: var(--paper);
-        color: #151715;
-        font-family: pret, "Malgun Gothic", sans-serif;
-        line-height: 1.45;
-        letter-spacing: -0.015em;
-      }
-      * {
-        box-sizing: border-box;
-        margin: 0;
-      }
-      :where(.layout) a {
-        text-decoration:none;
-        font: inherit;
-        color: inherit;
-        letter-spacing: inherit;
-        cursor: pointer;
-        border: none;
-        background: none;
-        padding: 0;
-      }
-      a:focus-visible {
-        outline: 3px solid #608b3d;
-      }
-      svg {
-        width: 2rem;
-        height: 2rem;
-        fill: none;
-        stroke: currentColor;
-        stroke-width: 1.8;
-        stroke-linejoin: round;
-        stroke-linecap: round;
-        vertical-align: middle;
-      }
-      header,
-      .profile,
-      .schedule,
-      .summary div,
-      .panel h2 {
-        display: flex;
-        align-items: center;
-        gap: 0.8rem;
-      }
-      h2 {
-        font-size: 1.6rem;
-        line-height: 1.35;
-      }
-      h1,
-      h2,
-      .panel h2,
-      .actions a,
-      .schedule strong {
-        font-family: round;
-        letter-spacing: -0.035em;
-        font-size: 20px;
-      }
-      /* 2. PC 화면의 왼쪽 배너, 중앙 홈, 오른쪽 요약입니다.
-   308 + 620 + 288 + 간격 20 두 곳 = 전체 너비 1256px */
-      .layout {
-        max-width: 1256px;
-        margin: 24px auto;
-        display: grid;
-        grid-template-columns: 308px 620px 288px;
-        gap: 20px;
-      }
-      main,
-      .panel {
-        background: white;
-        border: 1px solid var(--line);
-      }
-      main {
-        padding: 0 24px;
-        border-radius: 1.3rem;
-        min-width: 0;
-
-        /* 브라우저 높이의 95%로 메인 영역 설정 */
-        min-height: 95vh;
-
-        /* 내부 콘텐츠 세로 정렬 및 여백 균등 분배 */
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-      }
-      .banner {
-        background-position: center;
-        background-size: 100% 100%;
-        background-repeat: no-repeat;
-        /* 상하와 좌우의 투명 영역을 겹쳐 배너 가장자리가 배경에 녹아들게 합니다. */
-        mask-image:
-          linear-gradient(to right, transparent, #000 10%, #000 96%, transparent),
-          linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
-        mask-composite: intersect;
-      }
-      /* 3. 상단 사용자 정보와 아이 프로필 */
-      header {
-        display: flex;
-        justify-content: space-between;
-        padding: 0 3px;
-        height: 88px;
-        gap: 14px;
-      }
-      h1 {
-        font-size: 30px;
-        font-weight: 800;
-        color: #315522;
-      }
-      .profile {
-        padding: 14px 4px 22px;
-        gap: 12px;
-      }
-      .avatar {
-        background: center/cover;
-        border-radius: 50%;
-        width: 74px;
-        aspect-ratio: 1;
-        flex: none;
-      }
-      .metrics b {
-        display: block;
-        font-size: 15px;
-        margin-top: 0.4rem;
-      }
-      header .account {
-        margin-left: auto;
-        font-weight: 600;
-        font-size: 16px;
-      }
-      header svg {
-        width: 24px;
-      }
-      .name {
-        font-size: 1.5rem;
-        display: block;
-      }
-      .name {
-        font-size: 18px;
-        margin: 3px 0;
-      }
-      .name span {
-        color: #ed5186;
-      }
-      .metrics {
-        display: flex;
-        flex: 1;
-        align-items: center;
-        text-align: center;
-      }
-      .metrics div {
-        flex: 1;
-        border-left: 1px solid var(--line);
-        white-space: nowrap;
-      }
-      .info {
-        border-radius: 1rem;
-        padding: 0.6rem 0.85rem;
-        background: #eaf8d7;
-        font-weight: 700;
-        color: #174713;
-      }
-      .info {
-        font-size: 13px;
-        padding: 9px;
-      }
-      /* 4. 일정 영역은 위아래 선으로만 구분합니다. */
-      .schedule {
-        width: 100%;
-        font-size: 1.16rem;
-        border-block: 1px solid #e3e7df;
-        padding: 18px 6px;
-      }
-      .schedule strong {
-        font-size: 18px;
-        padding-right: 1.4rem;
-        border-right: 1px solid #bbc1bb;
-        margin-right: 0.5rem;
-      }
-      .schedule svg,
-      .panel svg {
-        color: var(--green);
-      }
-      .schedule span {
-        margin-left: auto;
-        font-size: 1.5rem;
-        line-height: 1;
-      }
-      /* 5. AI 예측과 기록 버튼의 열 너비를 동일하게 맞춥니다. */
-      .care {
-        padding-top: 32px;
-      }
-      .care h2,
-      .care p {
-        margin-left: 27px;
-      }
-      .care p {
-        font-size: 14px;
-        color: #60665e;
-        margin-top: 7px;
-        margin-bottom: 19px;
-      }
-      .forecast,
-      .actions {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 10px;
-        max-width: 516px;
-        margin-inline: auto;
-        text-align: center;
-      }
-      .forecast {
-        background: #f8f9f5;
-        border-radius: 9px;
-        padding: 18px 0;
-      }
-      .forecast div {
-        font-size: 14px;
-      }
-      .forecast b {
-        display: block;
-        letter-spacing: -0.05em;
-        white-space: nowrap;
-        margin: 7px 0 2px;
-        font-size: 20px;
-      }
-      .forecast small {
-        font-size: 13px;
-      }
-      small {
-        font-size: 14px;
-        color: #535653;
-      }
-      .badge {
-        display: inline-block;
-        background: #367820;
-        color: white;
-        border-radius: 0.55rem;
-        font-size: 1.22rem;
-        padding: 0 0.55rem;
-        margin-right: 0.75rem;
-      }
-      .badge {
-        font-family: pret;
-      }
-      .forecast div + div {
-        position: relative;
-      }
-      .forecast div + div:after {
-        position: absolute;
-        content: "";
-        left: -5px;
-        top: 5%;
-        height: 90%;
-        width: 1px;
-        background: #dfe4da;
-      }
-      .forecast div:before {
-        display: inline-block;
-        background: var(--sleep);
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        content: "";
-        vertical-align: middle;
-        margin-right: 6px;
-      }
-      .forecast div:nth-child(2):before {
-        background: var(--feed);
-      }
-      .forecast div:nth-child(3):before {
-        background: var(--diaper);
-      }
-
-      /* 6. 기능 버튼은 예측 영역 밖의 별도 3열 그리드입니다. */
-      .actions {
-        width: 100%;
-        margin-block: 20px 26px;
-      }
-      .actions a {
-        height: 50px;
-        font-size: 18px;
-        background: #edf5e6;
-        color: #315522;
-        border: 1px solid #d5e5cb;
-        border-radius: 9px;
-      }
-      /* 7. 하단 메뉴. aria-current 속성이 있는 항목에 밑줄을 표시합니다. */
-      nav a {
-        text-align:center;
-        position: relative;
-        font-size: 14px;
-        padding: 16px 0 20px;
-      }
-      nav {
-        display: grid;
-        grid-template-columns: repeat(5, 1fr);
-        border-top: 1px solid var(--line);
-        margin: 1rem 0.2rem 0;
-      }
-      nav svg {
-        display: block;
-        margin: 0 auto 0.15rem;
-        color: #61635f;
-      }
-      nav [aria-current],
-      nav [aria-current] svg {
-        color: var(--green);
-        font-weight: bold;
-      }
-      nav [aria-current]::after {
-        content: "";
-        position: absolute;
-        height: 4px;
-        bottom: 0.35rem;
-        left: 17%;
-        right: 17%;
-        background: var(--green);
-        border-radius: 5px;
-      }
-      /* 8. 오른쪽 요약을 중앙 헤더 높이만큼 내립니다. */
-      aside {
-        padding-top: 88px;
-      }
-      .panel {
-        padding: 22px 20px;
-        margin-bottom: 12px;
-        border-radius: 10px;
-        font-size: 1.2rem;
-      }
-      .panel h2 {
-        font-size: 18px;
-        color: #21361c;
-      }
-      em {
-        margin-left: auto;
-        font: 500 13px pret;
-        color: #52634c;
-      }
-      .summary {
-        margin: 14px 0 18px;
-      }
-      .summary div {
-        height: 52px;
-        font-size: 15px;
-        gap: 9px;
-      }
-      .summary b {
-        margin-left: auto;
-        font-size: 16px;
-      }
-      footer {
-        font-size: 12px;
-        text-align: center;
-        color: #555f53;
-        padding: 8px 0;
-      }
-      .summary div + div {
-        border-top: 1px solid var(--line);
-      }
-      i {
-        width: 9px;
-        height: 9px;
-        border-radius: 50%;
-      }
-      .more {
-        width: 100%;
-        background: #f3f8ee;
-        border: 1px solid #dae7d1;
-        color: #315522;
-        font-size: 15px;
-        font-weight: 600;
-        border-radius: 10px;
-        height: 40px;
-      }
-      /* 9. 화면이 좁아질 때 배너를 숨기고, 모바일에서는 요약을 본문 아래에 둡니다. */
-      /* PC에서는 남은 높이를 위아래에 균등 배분합니다. 낮은 창에서는 문서가 자연스럽게 스크롤됩니다. */
-      @media (min-width: 960px) {
-        body {
-          min-height: 100vh;
-          display: grid;
-          align-items: center;
-          padding-block: 12px;
-        }
-        .layout {
-          width: 100%;
-          margin: 0 auto;
-        }
-      }
-      @media (max-width: 1287px) {
-        .banner {
-          display: none;
-        }
-        .layout {
-          max-width: 928px;
-          grid-template-columns: minmax(0, 620px) 288px;
-          width: calc(100% - 32px);
-        }
-      }
-      @media (max-width: 959px) {
-        .layout {
-          display: block;
-          max-width: 620px;
-          margin: 12px auto;
-        }
-        aside {
-          padding-top: 16px;
-        }
-        nav {
-          position: fixed;
-          bottom: 0;
-          left: 0;
-          right: 0;
-          background: white;
-          margin: 0;
-          z-index: 2;
-          padding-bottom: env(safe-area-inset-bottom);
-        }
-        body {
-          padding-bottom: calc(88px + env(safe-area-inset-bottom));
-        }
-      }
-      @media (max-width: 650px) {
-        .layout {
-          width: calc(100% - 16px);
-        }
-        main {
-          padding: 0 12px;
-        }
-        header {
-          height: 68px;
-          gap: 8px;
-        }
-        h1 {
-          font-size: 25px;
-        }
-        .profile {
-          display: grid;
-          grid-template-columns: auto 1fr auto;
-          gap: 8px;
-          padding: 8px 0 16px;
-        }
-        .avatar {
-          width: clamp(44px, 15vw, 70px);
-        }
-        .profile h2,
-        .name {
-          font-size: 16px;
-        }
-        .profile {
-          font-size: 12px;
-        }
-        .metrics {
-          grid-area: 2/1/3/4;
-          border-top: 1px solid var(--line);
-          padding-top: 10px;
-        }
-        .metrics div:first-child {
-          border: 0;
-        }
-        .info {
-          font-size: 12px;
-          padding: 8px;
-        }
-        .schedule {
-          padding: 14px 0;
-          gap: 6px;
-          font-size: 13px;
-        }
-        .schedule svg {
-          width: 20px;
-        }
-        .schedule strong {
-          font-size: 15px;
-          margin: 0;
-          padding-right: 6px;
-        }
-        .care {
-          padding-top: 22px;
-        }
-        .care h2,
-        .care p {
-          margin-left: 0;
-        }
-        .forecast {
-          grid-template-columns: 1fr;
-          padding: 4px 10px;
-          gap: 0;
-        }
-        .forecast div {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          font-size: clamp(11px, 3.2vw, 15px);
-          padding: 12px 0;
-        }
-        .forecast div + div {
-          border-top: 1px solid var(--line);
-        }
-        .forecast div + div:after {
-          display: none;
-        }
-        .forecast div:before {
-          margin-right: 4px;
-        }
-        .forecast b {
-          font-size: 1.1em;
-          margin: 0 auto;
-        }
-        .forecast small {
-          font-size: 0.95em;
-        }
-        .actions a {
-          font-size: 16px;
-        }
-        nav a {
-        text-align:center;
-          font-size: 12px;
-        }
-      }
-
-      /* 공통 링크 · 미연결 메뉴의 href="#"만 담당 앱 주소로 교체합니다. */
-      .actions a, .more, .login, .start-link {
-        display:grid; place-items:center;
-      }
-      .login, .start-link {
-        color:white; background:#315522; border-radius:9px;
-        min-height:40px; padding:0 20px; font-weight:600;
-      }
-      .account {max-width:55%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
-      .notice {display:flex}
-      .feature-page {flex:1; min-width:0; padding:24px 0; overflow-wrap:anywhere}
-      .summary-note {font-size:15px; color:#60665e; line-height:1.7; margin:16px 0 4px}
-      .avatar {object-fit:cover; background:#edf5e6; display:grid;place-items:center;color:#315522;font-size:24px}
-      .profile > div {overflow-wrap:anywhere}
-      .info, .schedule strong {flex-shrink:0}
-      .schedule {overflow-wrap:anywhere}
-    </style>
-    
-    
-<style>
-  /* 아이 정보가 없을 때만 보이는 홈 전용 안내입니다. */
-  .welcome {padding:30px 8px; border-block:1px solid var(--line);display:flex;gap:16px;align-items:center}
-  .welcome h2 {font:800 23px round;color:#315522;line-height:1.4}
-  .welcome p {margin-top:9px;line-height:1.6;color:#535653;font-size:15px}
-  .welcome .start-link {margin-left:auto;flex:none}
-  .forecast .empty-label {font:600 15px pret;margin-top:10px;color:#52634c}
-  @media(max-width:650px){.welcome{flex-wrap:wrap}.welcome .start-link{margin-left:0}}
-</style>
-
+        --deep:#315522; --green:#245c12; --line:#daddd6; --paper:#f7f7f1;
+        --muted:#60665e; --sleep:#73549a; --feed:#a26130; --diaper:#407451;
+        --food:#946a16; font-size:14.4px;
+      }
+      *, *::before, *::after { box-sizing:border-box; }
+      body { margin:0; background:var(--paper); color:#151715; font-family:pret,"Malgun Gothic",sans-serif; line-height:1.45; letter-spacing:-.015em; }
+      h1,h2,h3,p { margin:0; }
+      h1,h2,.actions a { font-family:round,pret,"Malgun Gothic",sans-serif; }
+      a { color:inherit; text-decoration:none; }
+      a:focus-visible,button:focus-visible { outline:3px solid #608b3d; outline-offset:2px; }
+      svg { width:2rem; height:2rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; vertical-align:middle; flex-shrink:0; }
+      .layout { width:100%; max-width:1256px; margin:0 auto; display:grid; grid-template-columns:308px 620px 288px; gap:20px; align-items:start; }
+      .banner { align-self:stretch; min-height:100%; background-position:center; background-size:100% 100%; background-repeat:no-repeat; mask-image:linear-gradient(to right,transparent,#000 10%,#000 96%,transparent),linear-gradient(to bottom,transparent,#000 12%,#000 88%,transparent); mask-composite:intersect; }
+      main { background:#fff; border-inline:1px solid var(--line); min-width:0; min-height:100vh; min-height:100dvh; padding:0 24px; display:flex; flex-direction:column; }
+      header { min-height:82px; padding:0 3px; display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--line); }
+      h1 { font-size:30px; font-weight:800; line-height:1.3; color:var(--deep); margin-right:auto; }
+      .login { display:grid; place-items:center; min-height:40px; padding:0 20px; border-radius:9px; background:var(--deep); color:#fff; font-size:16px; font-weight:600; }
+      .icon-link { display:grid; place-items:center; min-width:44px; min-height:44px; color:var(--deep); background:transparent; }
+      .icon-link i { display:none; }
+      .icon-link .fallback { display:block; width:24px; height:24px; }
+      .fa-ready .icon-link i { display:inline-block; }
+      .fa-ready .icon-link .fallback { display:none; }
+      .notice { font-size:24px; }
+      .add-child { font-size:18px; align-self:start; margin-top:-8px; margin-right:-5px; }
+      .add-child .fallback { width:16px; height:16px; stroke-width:2.5; }
+      /* 로그인 전 프로필: 데이터가 없으므로 실제 이름/수치는 표시하지 않습니다. */
+      .profile { display:flex; align-items:center; gap:20px; padding:28px 4px 30px; border-bottom:1px solid var(--line); }
+      .avatar { width:120px; margin-left: 10px; aspect-ratio:1; border-radius:50%; background:#edf5e6; display:grid; place-items:center; color:var(--deep); flex:none; }
+      .avatar svg { width:60%; height:60%; }
+      .profile-info { flex:1; min-width:0; padding: 0 0 0 25px}
+      .profile-info h2 { font-size:20px; font-weight:700; margin-bottom:5px; }
+      .profile-info p { font-size:15px; }
+      .profile-info .growth { display:flex; flex-wrap:wrap; gap:4px 18px; margin-top:4px; }
+      .profile-info .profile-note { color:var(--muted); font-size:13px; margin-top:8px; }
+      /* 비로그인 AI 예측 예시: 실제 모델/DB 연결 전까지 예시 화면임을 명시합니다. */
+      .care { padding:28px 0 0; }
+      .care-heading { display:flex; align-items:center; gap:8px; justify-content:space-between; }
+      .care-heading h2 { display:flex; align-items:center; gap:10px; font-size:20px; font-weight:700; }
+      .badge { display:inline-block; background:#367820; color:#fff; border-radius:7px; padding:1px 8px; font:700 17px pret,sans-serif; }
+      .example { font-size:13px; color:var(--muted); white-space:nowrap; }
+      .care-description { margin:7px 0 24px; color:var(--muted); font-size:14px; }
+      /* 공통 레이아웃 */
+      .forecast,.actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); max-width:516px; width:100%; margin-inline:auto; }
+      /* AI 예측 카드 간격 */
+      .forecast {gap: 20px;}
+      /* 바로가기 버튼 간격 */
+      .actions  {gap: 15px;}
+      .forecast-card { min-width:0; border-radius:9px; padding:14px 9px 12px; text-align:center; color:var(--activity); background:var(--activity-bg); display:flex; flex-direction:column; align-items:center; }
+      .sleep { --activity:var(--sleep); --activity-bg:#eee8f7; }
+      .feed { --activity:var(--feed); --activity-bg:#faeadb; }
+      .diaper { --activity:var(--diaper); --activity-bg:#dfeee2; }
+      .food { --activity:var(--food); }
+      .activity-icon { color:var(--activity); }
+      .forecast-card .activity-icon { width:32px; height:32px; margin-bottom:6px; }
+      .forecast-card h3 { font-size:16px; font-weight:700; white-space:nowrap; }
+      .prediction-time { font-size:clamp(24px,3vw,32px); line-height:1.15; font-weight:800; letter-spacing:-.035em; font-variant-numeric:tabular-nums; margin:5px 0; }
+      .remaining { font-size:13px; min-height:2.1em; display:grid; place-items:center; line-height:1.2; }
+      .last-record { border-top:1px solid color-mix(in srgb,var(--activity) 32%, transparent); width:100%; padding-top:8px; margin-top:3px; color:#151715; display:flex; flex:1; flex-direction:column; align-items:center; gap:0; }
+      .last-record span { font-size:13px; font-weight:600; }
+      .last-record strong { font-size:19px; line-height:1.4; font-variant-numeric:tabular-nums; }
+      .last-record small { font-size:12px; line-height:1.35; }
+      .prediction-note { margin:12px 0 0; text-align:center; font-size:13px; color:var(--muted); }
+      /* 바로가기 자체에는 상하 패딩을 추가하지 않습니다. */
+      .actions { margin-top:30px; margin-bottom:24px; }
+      .actions a { height:60px; display:grid; place-items:center; font-size:18px; font-weight:700; background:#edf5e6; color:var(--deep); border:1px solid #d5e5cb; border-radius:9px; }
+      /* 기존 5개 SVG와 활성 메뉴 표시 유지 */
+      nav { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); border-top:1px solid var(--line); margin-top:auto; background:#fff; position:sticky; bottom:0; z-index:2; padding-bottom:env(safe-area-inset-bottom,0px); }
+      nav a { text-align:center; position:relative; font-size:14px; padding:14px 0 19px;color: #61635f;}
+      nav svg { display:block; margin:0 auto 3px; color:#61635f; }
+      /* 마우스를 올렸을 때 아이콘과 글자 강조 */
+      nav a:hover,nav a:hover svg { color: var(--green); font-weight: bold;}
+      /* 마우스를 올렸을 때 하단 초록색 밑줄 표시 */
+      nav a:hover::after { content:""; position:absolute; height:4px; bottom:5px; left:17%; right:17%; background:var(--green); border-radius:5px; }
+      /* 우측: 미로그인 기록값에는 숫자 대신 대시를 표시합니다. */
+      aside { padding-top:88px; min-width:0; }
+      .panel { background:#fff; border:1px solid var(--line); border-radius:10px; padding:20px; }
+      .panel h2 { font-size:18px; color:#21361c; }
+      .summary-date { color:var(--muted); font-size:14px; margin:9px 0 13px; }
+      .summary-row { display:grid; grid-template-columns:34px minmax(0,1fr); gap:12px; align-items:center; padding:15px 0; border-top:1px solid var(--line); }
+      .summary-row .activity-icon { width:30px; height:30px; }
+      .summary-content { padding-left:12px; border-left:1px solid var(--line); }
+      .summary-content h3 { font-size:16px; font-weight:700; margin-bottom:4px; line-height:1.4; }
+      .summary-content p { font-size:13px; color:#303630; line-height:1.65; overflow-wrap:normal; }
+      .summary-content span { white-space:nowrap; }
+      .summary-note { margin-top:8px; color:var(--muted); text-align:center; font-size:12px; line-height:1.5; }
+      footer { margin-top:12px; padding:8px 0; font-size:12px; text-align:center; color:#555f53; }
+      /* 태블릿에서는 왼쪽 배너만 숨김 */
+      @media(max-width:1287px) {
+        .banner {display:none;}
+        .layout {max-width:928px; grid-template-columns:minmax(0,620px) 288px; width:calc(100% - 32px);}
+      }
+      /* 모바일에서는 요약을 본문 다음에 보여 주며 하단 메뉴 고정 */
+      @media(max-width:959px) {
+        .layout {display:block; max-width:620px; width:100%;}
+        main {min-height:0; border:0;}
+        aside {padding:0 24px 16px; background:#fff;}
+        nav {position:fixed; left:50%; transform:translateX(-50%); width:100%; max-width:620px; bottom:0; margin:0; padding-bottom:env(safe-area-inset-bottom,0px);}
+        body {padding-bottom:calc(80px + env(safe-area-inset-bottom,0px));}
+      }
+      @media(max-width:480px) {
+        main {padding:0 16px;} aside {padding:0 16px 16px;}
+        header {min-height:68px; gap:6px;} h1 {font-size:25px;} .login {min-height:36px;padding-inline:15px;font-size:14px;}
+        .notice {font-size:21px;} .profile {gap:12px;padding:22px 0 24px;} .avatar {width:65px;}
+        .profile-info h2 {font-size:18px;} .profile-info p {font-size:13px;}
+        .profile-info .growth {gap:2px 12px;} .profile-info .profile-note {font-size:11px;}
+        .add-child {margin-right:-6px;}
+        .care {padding-top:24px;} .care-heading h2 {font-size:18px;gap:6px;} .example {font-size:11px;}
+        .care-description {font-size:12px;margin:7px 0 14px;}
+        .forecast,.actions {gap:7px;}
+        .forecast-card {padding:11px 4px 9px;}
+        .forecast-card .activity-icon {width:26px;height:26px;}
+        .forecast-card h3 {font-size:13px;} .prediction-time {font-size:clamp(20px,6vw,27px);}
+        .remaining {font-size:11px; min-height:2.3em;}
+        .last-record span {font-size:11px;} .last-record strong {font-size:17px;} .last-record small {font-size:11px;}
+        .prediction-note {font-size:12px;} .actions {margin-top:28px;}
+        .actions a {font-size:16px;} nav a {font-size:12px;}
+        nav svg {width:25px;height:25px;}
+        .panel {padding:16px;}
+      }
+      @media(max-width:340px) {
+        main {padding:0 12px;} aside {padding-inline:12px;}
+        .avatar {width:52px;} .profile {gap:8px;} .profile-info .growth {gap:2px 8px;}
+        .forecast,.actions {gap:5px;} .forecast-card h3 {font-size:12px;}
+      }
+  </style>
   <!-- 아래 글꼴과 배너는 추후 static으로 이동 -->
   <!-- 공통 글꼴과 배너입니다. 별도 static 폴더가 필요하지 않습니다. -->
 <style>
@@ -668,51 +240,83 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 -->
 
+
 </head>
-  <body>
-    <div class="layout">
-      <!-- 왼쪽 배너의 문구는 이미지에 포함돼 있습니다. 이미지는 head 끝부분에 있습니다. -->
-      <div
+<body>
+  <div class="layout">
+    <div
         class="banner"
         role="img"
         aria-label="아이의 하루를 함께 안아요. 수면·수유·성장까지, 하루안아에서 우리 아이의 소중한 하루를 기록하고 함께 지켜봐요."
       ></div>
-      <main>
-
-        <!-- 로그인 페이지가 준비되면 아래 #을 교체합니다. -->
-        <header>
-          <h1><a href="#">하루안아</a></h1>
-          
-            
-            <a class="account login" href="#">로그인</a>
-          
-          
-        </header>
-
-        <!-- 메인 화면 -->
-        
-  
-  
-    <section class="welcome">
-      <div><h2>아이의 하루를 기록해 보세요</h2>
-      <p>로그인하면 가족과 함께 수면과 수유를 기록하고<br>다가오는 일정을 확인할 수 있어요.</p></div>
-    </section>
-  
-
-  <section class="care">
-    <h2><span class="badge">AI</span>육아 예측 알림</h2>
-    
-      <p>기록이 쌓이면 다음 수면·수유·배변 시간을 알려드려요.</p>
-      <div class="forecast">
-        <div>다음 수면 예상 시간<b class="empty-label">—</b></div>
-        <div>다음 수유 예상 시간<b class="empty-label">—</b></div>
-        <div>다음 배변 예상 시간<b class="empty-label">—</b></div>
-      </div>
-    
-  </section>
-
-  <!-- 각 담당 앱의 URL이 정해지면 해당 링크의 #만 교체합니다. -->
-  <div class="actions">
+    <main>
+      <!-- 각 앱 URL 확정 후 href="#"을 실제 Django URL로 교체 -->
+      <header>
+        <h1><a href="#">하루안아</a></h1>
+        <a class="icon-link notice" href="#" aria-label="알림 설정" title="알림 설정">
+          <i class="fa-regular fa-bell" aria-hidden="true"></i>
+          <svg class="fallback" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM9.5 20a2.6 2.6 0 0 0 5 0M12 2v-1"/></svg>
+        </a>
+        <a class="login" href="#">로그인</a>
+      </header>
+      <section class="profile" aria-label="아이 프로필">
+        <div class="avatar"><svg class="" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4c0-2.4 4.7-2.9 4.7-.3 0 1.4-1.9 2.1-3.8 2.1M5.1 10.1a7 7 0 0 1 13.8 0 2.1 2.1 0 1 1 .1 4.2 7 7 0 0 1-14 0 2.1 2.1 0 1 1 .1-4.2Z"/><path d="M9 12h.01m5.99 0h.01M10 16q2 1.7 4 0"/></svg></div>
+        <div class="profile-info">
+          <h2>아이 이름</h2>
+          <p>생년월일　–</p>
+          <p class="growth"><span>키　– cm</span><span>몸무게　– kg</span></p>
+          <p class="profile-note">로그인 후 아이를 등록해 주세요.</p>
+        </div>
+        <a class="icon-link add-child" href="#" aria-label="아이 등록" title="아이 등록">
+          <i class="fa-solid fa-plus fa-sm" aria-hidden="true"></i>
+          <svg class="fallback" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        </a>
+      </section>
+      <section class="care" aria-labelledby="care-title">
+        <div class="care-heading">
+          <h2 id="care-title"><span class="badge">AI</span>육아 예측 알림</h2>
+          <span class="example">예시 화면</span>
+        </div>
+        <p class="care-description">우리 아이의 다음 수면·수유·배변 시간을 미리 확인해 보세요.</p>
+        <!-- 예시 시간 기준: 13:00. 실제 AI 연동 데이터가 아닙니다. -->
+        <div class="forecast">
+          <article class="forecast-card sleep">
+            <svg class="activity-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.9 14.4A9 9 0 0 1 9.6 3.1 9.2 9.2 0 1 0 20.9 14.4Z"/></svg>
+            <h3>다음 수면</h3>
+            <strong class="prediction-time">13:30</strong>
+            <span class="remaining">약 30분 후</span>
+            <div class="last-record">
+              <span>마지막 수면</span>
+              <strong>10:20</strong>
+              <small>1시간 30분 수면</small>
+            </div>
+          </article>
+          <article class="forecast-card feed">
+            <svg class="activity-icon" aria-hidden="true" viewBox="0 0 24 24"><g transform="rotate(40 12 12)"><rect x="8" y="9" width="8" height="13" rx="2.6"/><rect x="7.4" y="6.9" width="9.2" height="2.4" rx=".8"/><path d="M9.4 6.9V5.1Q9.4 4.3 10.6 3.8V2.7a1.4 1.4 0 0 1 2.8 0v1.1q1.2.5 1.2 1.3v1.8M8.2 13h3.4m-3.4 3.5h3.4"/></g></svg>
+            <h3>다음 수유</h3>
+            <strong class="prediction-time">15:20</strong>
+            <span class="remaining">약 2시간 20분 후</span>
+            <div class="last-record">
+              <span>마지막 수유</span>
+              <strong>12:10</strong>
+              <small>120 ml</small>
+            </div>
+          </article>
+          <article class="forecast-card diaper">
+            <svg class="activity-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v5.5a9 9 0 1 1-18 0V6a1 1 0 0 1 1-1Zm0 4h4m8 0h4M4 13c3.3 0 6 3 6 7.3M20 13c-3.3 0-6 3-6 7.3"/></svg>
+            <h3>다음 배변</h3>
+            <strong class="prediction-time">16:00</strong>
+            <span class="remaining">약 3시간 후</span>
+            <div class="last-record">
+              <span>마지막 배변</span>
+              <strong>11:30</strong>
+              
+            </div>
+          </article>
+        </div>
+        <p class="prediction-note">로그인 후 맞춤 예측을 확인하세요.</p>
+      </section>
+      <div class="actions">
     <a href="#">수면</a>
     <a href="#">수유</a>
     <a href="#">기저귀</a>
@@ -720,11 +324,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <a href="#">앨범</a>
     <a href="#">일정표</a>
   </div>
-
-
-        <!-- 공통 하단 메뉴 -->
-        <nav aria-label="주요 메뉴">
-          <a href="#" aria-current="page">
+      <nav aria-label="주요 메뉴">
+          <a href="/" aria-current="page">
             <svg aria-hidden="true" viewBox="0 0 24 24">
               <path d="M2 10 12 2l10 8v12h-8v-6h-4v6H2z" /></svg
             >홈
@@ -739,12 +340,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               <path d="M4 7h16l2 15H2zM8 10V6a4 4 0 0 1 8 0v4" /></svg
             >스토어
           </a>
-          <a href="#" >
+          <a href="#">
             <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path
-                d="M16 2a4 4 0 1 0 .01 0M8 22c0-11 15-11 15 0zM5 5a3 3 0 1 0 .01 0M8 14Q1 13 1 21h4"
-              /></svg
-            >커뮤니티
+                <path d="M14 15H5L2 18V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2Z"/>
+                <path d="M19 8h1a2 2 0 0 1 2 2v12l-4-3h-8a2 2 0 0 1-2-2"/>
+            </svg>
+              커뮤니티
           </a>
           <a href="#" >
             <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -752,26 +353,55 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             >내 정보
           </a>
         </nav>
-      </main>
-
-      <!-- 오늘의 누적 기록입니다. 위의 AI 예측 시간과 구분해 실제 기록에서 합산합니다. -->
-      <aside>
-        <section class="panel">
-
-          <h2>오늘의 육아 요약</h2>
-          
-            <p class="summary-note">로그인하면 오늘의 수면 시간과 수유량, 기저귀 교체 횟수를 한눈에 볼 수 있어요.</p>
-          
-        </section>
-
-        <!-- 약관과 문의 페이지를 연결할 위치입니다. -->
-        <footer>
+    </main>
+    <aside>
+      <section class="panel" aria-labelledby="summary-title">
+        <h2 id="summary-title">오늘의 육아 요약</h2>
+        <p class="summary-date"><time id="today-date">오늘</time></p>
+        <div class="summary">
+            <div class="summary-row sleep">
+              <svg class="activity-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.9 14.4A9 9 0 0 1 9.6 3.1 9.2 9.2 0 1 0 20.9 14.4Z"/></svg>
+              <div class="summary-content">
+                <h3>수면 <span>– 회</span></h3>
+                <p>누적 수면 시간 <span>– 시간 – 분</span></p>
+              </div>
+            </div>
+            <div class="summary-row feed">
+              <svg class="activity-icon" aria-hidden="true" viewBox="0 0 24 24"><g transform="rotate(40 12 12)"><rect x="8" y="9" width="8" height="13" rx="2.6"/><rect x="7.4" y="6.9" width="9.2" height="2.4" rx=".8"/><path d="M9.4 6.9V5.1Q9.4 4.3 10.6 3.8V2.7a1.4 1.4 0 0 1 2.8 0v1.1q1.2.5 1.2 1.3v1.8M8.2 13h3.4m-3.4 3.5h3.4"/></g></svg>
+              <div class="summary-content">
+                <h3>수유 <span>– 회</span></h3>
+                <p>누적 수유량 <span>– ml</span></p><p>1회 평균 수유량 <span>– ml</span></p>
+              </div>
+            </div>
+            <div class="summary-row diaper">
+              <svg class="activity-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v5.5a9 9 0 1 1-18 0V6a1 1 0 0 1 1-1Zm0 4h4m8 0h4M4 13c3.3 0 6 3 6 7.3M20 13c-3.3 0-6 3-6 7.3"/></svg>
+              <div class="summary-content">
+                <h3>기저귀 <span>– 회 교체</span></h3>
+                <p>소변 <span>– 회</span></p><p>대변 <span>– 회</span></p>
+              </div>
+            </div>
+            <div class="summary-row food">
+              <svg class="activity-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11h18l-1.4 4.2A7.5 7.5 0 0 1 12.5 20h-1A7.5 7.5 0 0 1 4.4 15.2L3 11ZM8 21h8M13 11l5-6a2 2 0 0 1 3 2.3L17.5 11"/><path d="M5.5 8.5h6"/></svg>
+              <div class="summary-content">
+                <h3>이유식 <span>– 회</span></h3>
+                <p>누적 섭취량 <span>– g</span></p>
+              </div>
+            </div>
+        </div>
+        <p class="summary-note">로그인 후 기록을 확인할 수 있어요.</p>
+      </section>
+      <footer>
           <a href="#">이용약관</a>　 ·　 <a href="#"><b>개인정보처리방침</b></a>　 ·　
           <a href="#">문의하기</a>
         </footer>
-      </aside>
-    </div>
-
-    
-  </body>
+    </aside>
+  </div>
+  <script>
+    // 비로그인 시에도 오늘 날짜를 표시합니다. DB 데이터 또는 모델 예측을 계산하지 않습니다.
+    const today = new Date();
+    const dateLabel = document.getElementById("today-date");
+    dateLabel.textContent = new Intl.DateTimeFormat("ko-KR", {month:"long", day:"numeric"}).format(today);
+    dateLabel.dateTime = [today.getFullYear(), String(today.getMonth()+1).padStart(2,"0"), String(today.getDate()).padStart(2,"0")].join("-");
+  </script>
+</body>
 </html>
