@@ -1,0 +1,263 @@
+{% extends "home/base.html" %}
+
+{% block title %}회원가입 | mompa(맘빠){% endblock %}
+{% block full_width_class %}signup-layout{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* 회원가입 화면에만 적용 */
+    main.signup-layout {
+        margin-bottom: 0;
+        flex: 1;
+        display: flex;
+        background: #fff;
+        border-inline: 1px solid var(--line);
+    }
+
+    .signup-layout + .footer { margin-top: 0; }
+
+    .signup-layout .full-content {
+        display: flex;
+        width: 100%;
+    }
+
+    .signup-page {
+        width: 100%;
+        display: grid;
+        place-items: center;
+        padding: 48px 24px;
+    }
+
+    .signup-page .auth-card {
+        width: 100%;
+        max-width: 450px;
+        padding: 0;
+    }
+
+    .signup-page h1 { margin-bottom: 30px; }
+
+    .signup-page .signup-field + .signup-field { margin-top: 16px; }
+
+    .signup-page .signup-field label { margin: 0 0 7px; }
+
+    .signup-page .signup-field input {
+        height: 46px;
+        font: inherit;
+        letter-spacing: normal;
+    }
+
+    .signup-page .signup-field input::placeholder { color: #7c8279; }
+
+    .signup-page .field-row { gap: 8px; }
+
+    .signup-page .field-row input {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .signup-page .field-row .outline {
+        flex-shrink: 0;
+        min-height: 46px;
+        padding: 0 13px;
+        font: 600 14px 'Pretendard', sans-serif;
+        cursor: pointer;
+    }
+
+    .signup-page .terms {
+        border-top: 1px solid var(--line);
+        margin-top: 26px;
+        padding-top: 20px;
+    }
+
+    .signup-page .terms h2 {
+        font-size: 16px;
+        font-weight: 700;
+        margin-bottom: 12px;
+    }
+
+    .signup-page .terms-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-height: 36px;
+    }
+
+    .signup-page .terms-row label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        font-size: 14px;
+        font-weight: 400;
+        cursor: pointer;
+    }
+
+    .signup-page .terms-row input {
+        width: 17px;
+        height: 17px;
+        margin: 0;
+        accent-color: var(--deep);
+        flex-shrink: 0;
+    }
+
+    .signup-page .required-label {
+        color: var(--deep);
+        font-weight: 600;
+    }
+
+    .signup-page .terms-row a,
+    .signup-page .privacy-notice a {
+        color: var(--muted);
+        font-size: 13px;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        white-space: nowrap;
+    }
+
+    .signup-page .privacy-notice {
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.6;
+        margin-top: 9px;
+    }
+
+    .signup-page .signup-submit {
+        display: flex;
+        width: 100%;
+        justify-content: center;
+        min-height: 46px;
+        margin-top: 24px;
+        cursor: pointer;
+    }
+
+    .signup-page input:focus-visible,
+    .signup-page button:focus-visible,
+    .signup-page a:focus-visible {
+        outline: 2px solid #83a676;
+        outline-offset: 2px;
+    }
+
+    @media (max-width: 780px) {
+        .signup-page { padding: 36px 18px; }
+    }
+    @media (max-width: 380px) {
+        .signup-page { padding-inline: 14px; }
+        .signup-page .field-row .outline { padding-inline: 9px; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="signup-page" aria-labelledby="signup-title">
+    <div class="auth-card">
+        <h1 id="signup-title">회원가입</h1>
+
+        <!-- 화면 제작 단계: 회원가입, 이메일 인증 및 약관 페이지는 추후 연결 -->
+        <form method="post">
+            {% csrf_token %}
+
+            <div class="signup-field">
+                <label for="nickname">닉네임</label>
+                <input type="text" id="nickname" name="nickname"
+                    placeholder="사용할 닉네임을 입력해 주세요."
+                    autocomplete="nickname" maxlength="50" required>
+            </div>
+
+            <!-- 이부분 디자인은 나중에 꾸미기...-->
+            <div class="signup-field">
+                <label for="email">이메일</label>
+                <div class="field-row">
+                    <input type="text" id="email" name="email" placeholder="이메일아이디">
+                    <span>@</span>
+                    <input type="text" id="email_domain" name="email_domain" list="email-domains" placeholder="도메인 선택">
+                    <datalist id="email-domains">
+                        <option value="naver.com">
+                        <option value="gmail.com">
+                        <option value="daum.net">
+                        <option value="hanmail.net">
+                        <option value="nate.com">
+                        <option value="outlook.com">
+                    </datalist>
+                    <button type="button" class="outline"
+                            data-placeholder="인증번호 발송 기능은 추후 연결됩니다.">인증번호 발송</button>
+                </div>
+            </div>
+
+            <div class="signup-field">
+                <label for="verification_code">인증번호</label>
+                <div class="field-row">
+                    <input type="text" id="verification_code" name="verification_code"
+                        placeholder="인증번호를 입력해 주세요."
+                        inputmode="numeric" autocomplete="one-time-code" required>
+                    <button type="button" class="outline"
+                            data-placeholder="인증번호 확인 기능은 추후 연결됩니다.">인증 확인</button>
+                </div>
+            </div>
+
+            <div class="signup-field">
+                <label for="password">비밀번호</label>
+                <input type="password" id="password" name="password"
+                    placeholder="비밀번호를 입력해 주세요."
+                    autocomplete="new-password" required>
+            </div>
+
+            <div class="signup-field">
+                <label for="password_confirm">비밀번호 확인</label>
+                <input type="password" id="password_confirm" name="password_confirm"
+                    placeholder="비밀번호를 다시 입력해 주세요."
+                    autocomplete="new-password" required>
+            </div>
+
+            <div class="signup-field">
+                <label for="invite_code">가족 초대코드 (선택)</label>
+                <div class="field-row">
+                    <input type="text" id="invite_code" name="invite_code"
+                        placeholder="가족에게 받은 초대코드를 입력해 주세요."
+                        autocomplete="off">
+                    <button type="button" class="outline"
+                            data-placeholder="초대코드 확인 기능은 추후 연결됩니다.">코드 확인</button>
+                </div>
+            </div>
+
+            <section class="terms" aria-labelledby="terms-title">
+                <h2 id="terms-title">약관 및 개인정보 안내</h2>
+
+                <div class="terms-row">
+                    <label for="terms_agreed">
+                        <input type="checkbox" id="terms_agreed" name="terms_agreed" value="1" required>
+                        <span><span class="required-label">[필수]</span> 서비스 이용약관 동의</span>
+                    </label>
+                    <a href="#" data-placeholder="서비스 이용약관은 추후 연결됩니다."
+                        aria-label="서비스 이용약관 보기">보기</a>
+                </div>
+
+                <div class="terms-row">
+                    <label for="age_confirmed">
+                        <input type="checkbox" id="age_confirmed" name="age_confirmed" value="1" required>
+                        <span><span class="required-label">[필수]</span> 만 14세 이상입니다.</span>
+                    </label>
+                </div>
+
+                <div class="terms-row">
+                    <label for="marketing_agreed">
+                        <input type="checkbox" id="marketing_agreed" name="marketing_agreed" value="1">
+                        <span>[선택] 광고성 정보 수신 동의</span>
+                    </label>
+                    <a href="#" data-placeholder="광고성 정보 수신 동의 내용은 추후 연결됩니다."
+                        aria-label="광고성 정보 수신 동의 내용 보기">보기</a>
+                </div>
+
+                <p class="privacy-notice">
+                    회원가입 및 계정 관리에 필요한 개인정보의 처리에 관한 내용은
+                    <a href="#" data-placeholder="개인정보 처리방침은 추후 연결됩니다.">개인정보 처리방침</a>에서 확인할 수 있습니다.
+                </p>
+            </section>
+
+            <!-- 실제 인증/가입 View가 준비되면 type="submit"으로 변경 -->
+            <button type="button" class="btn signup-submit"
+                    data-placeholder="회원가입 기능은 추후 연결됩니다.">회원가입</button>
+        </form>
+    </div>
+</section>
+{% endblock %}
