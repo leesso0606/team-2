@@ -4,6 +4,8 @@ from member.models import Member
 from django.http import Http404
 from django.utils import timezone
 from child.models import Child, GrowthMeasurement
+from child.utils import get_selected_child
+from schedule.utils import get_upcoming_events
 
 
 # 비로그인 홈
@@ -31,12 +33,15 @@ def Member_id(request, member_id):
         request.session.flush()
         return redirect('member:login')
 
-    # 5. 본인이 처음 등록한 아이만 표시합니다.
-    child = Child.objects.filter(member_id=member_id).order_by('created_at', 'child_id').first()
-    has_child = child is not None
+    # 5. 로그인 회원의 아이 목록 및 선택한 아이 조회
+    children, child = get_selected_child(request, member_id)
+
+    # 다가오는 건강 일정 조회
+    upcoming_events = get_upcoming_events(child) if child else []
+
     age_days = None
     latest_height = latest_weight = latest_head = None
-    if has_child:
+    if child:
         age_days = (timezone.localdate() - child.birth_date).days
         # 항목별로 입력한 날이 달라도 마지막 측정값을 유지합니다.
         records = GrowthMeasurement.objects.filter(child=child).order_by('-measured_date', '-growth_id')
@@ -47,12 +52,13 @@ def Member_id(request, member_id):
     # 6. 홈페이지에 전달할 데이터
     context = {
         'show_sidebar': True,  # 사이드바 표시 여부
-        'has_child': has_child,
         'child': child,
+        'children': children,
         'age_days': age_days,
         'latest_height': latest_height,
         'latest_weight': latest_weight,
         'latest_head': latest_head,
+        'upcoming_events': upcoming_events,
     }
 
     # 7. 로그인 회원 홈페이지 출력

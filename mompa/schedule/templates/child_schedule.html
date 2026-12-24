@@ -1,0 +1,341 @@
+{% extends "home/base.html" %}
+{% block title %}mompa(맘빠) | 일정관리{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* 일정 페이지 레이아웃과 제목 */
+    .schedule-page { display:grid; gap:18px; min-width:0; }
+    .schedule-page h1 { font-size:28px; color:var(--deep); font-weight:700; }
+    .schedule-page h2 { font-size:22px; color:var(--deep); }
+    .schedule-page .schedule-card { padding:20px 22px; min-width:0; }
+
+    /* 공통 버튼과 키보드 포커스 */
+    .schedule-page button { font-family:inherit; cursor:pointer; }
+    .schedule-page button:focus-visible { outline:2px solid #83a676; outline-offset:2px; }
+
+    /* 월 이동과 오늘 버튼 */
+    .schedule-page .month-nav { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; margin-bottom:20px; }
+    .schedule-page .month-center { display:flex; justify-content:center; align-items:center; gap:24px; }
+    .schedule-page .month-arrow { display:grid; place-items:center; background:none; border:0; color:var(--deep); width:38px; height:38px; border-radius:8px; }
+    .schedule-page .month-arrow:hover { background:#edf5e6; }
+    .schedule-page .today-btn { grid-column:3; justify-self:end; padding:6px 14px; font-size:14px; min-height:36px; }
+
+    /* 달력 배치와 주말 색상 */
+    .schedule-page .calendar-week, .schedule-page .calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); }
+    .schedule-page .calendar-week { background:#f4f5ef; text-align:center; font-size:15px; font-weight:650; padding:10px 0; }
+    .schedule-page .calendar-week span:first-child, .schedule-page .date-cell:nth-child(7n+1) .date-number { color:#ad392e; }
+    .schedule-page .calendar-week span:last-child, .schedule-page .date-cell:nth-child(7n) .date-number { color:#34678d; }
+
+    /* 날짜 칸과 오늘 및 선택일 표시 */
+    .schedule-page .date-cell { min-width:0; min-height:58px; border:0; border-bottom:1px solid var(--line); background:white; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:6px 2px; color:var(--ink); }
+    .schedule-page .date-cell:not(.empty):hover { background:#f7f9f3; }
+    .schedule-page .date-cell.empty { cursor:default; }
+    .schedule-page .date-number { display:grid; place-items:center; font-size:17px; font-weight:650; width:42px; height:34px; border:1px solid transparent; border-radius:9px; }
+    .schedule-page .date-cell.today .date-number { border:1px solid var(--deep); }
+    .schedule-page .date-cell.selected { background:#edf5e6; box-shadow:inset 0 0 0 2px #83a676; }
+
+    /* 일정 종류별 날짜 색상 */
+    .schedule-page .date-cell[data-kind="vaccination"] .date-number { background:#ffca9e; }
+    .schedule-page .date-cell[data-kind="checkup"] .date-number { background:#ffe58e; }
+    .schedule-page .date-cell[data-kind="dental"] .date-number { background:#f4b3ce; }
+
+    /* 일정 표시 점과 범례 */
+    .schedule-page .date-dots { display:flex; gap:3px; justify-content:center; min-height:8px; }
+    .schedule-page .dot { display:inline-block; width:10px; height:10px; flex:none; border-radius:50%; background:#aab5a4; }
+    .schedule-page .dot.vaccination { background:#f2ae77; }
+    .schedule-page .dot.checkup { background:#e6c34b; }
+    .schedule-page .dot.dental { background:#e89ebc; }
+    .schedule-page .date-dots .dot { width:7px; height:7px; }
+    .schedule-page .legend { display:flex; flex-wrap:wrap; justify-content:center; gap:12px 24px; margin-top:18px; color:var(--muted); font-size:14px; }
+    .schedule-page .legend span { display:inline-flex; align-items:center; gap:7px; }
+
+    /* 일정 목록 제목과 날짜 선택 해제 */
+    .schedule-page .list-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .schedule-page .clear-date { border:0; color:var(--deep); background:transparent; font-size:13px; padding:5px; }
+
+    /* 일정 종류 필터 */
+    .schedule-page .category-filters { display:flex; flex-wrap:wrap; gap:6px; margin:14px 0; }
+    .schedule-page .category-filter { border:0; background:#edf3e8; color:var(--deep); padding:8px 14px; font-size:14px; font-weight:600; border-radius:8px; }
+    .schedule-page .category-filter[aria-pressed="true"] { background:var(--deep); color:white; }
+
+    /* 일정 표와 항목 이름 */
+    .schedule-page .table-wrap { width:100%; overflow-x:auto; border-radius:8px; }
+    .schedule-page table { width:100%; border-collapse:collapse; min-width:540px; text-align:center; font-size:14px; }
+    .schedule-page th { background:#e9efe2; color:var(--deep); font-weight:650; padding:10px 8px; white-space:nowrap; }
+    .schedule-page td { border-bottom:1px solid var(--line); padding:10px 8px; vertical-align:middle; }
+    .schedule-page td:first-child { text-align:left; }
+    .schedule-page tr[hidden] { display:none; }
+    .schedule-page .event-name { display:flex; align-items:center; gap:7px; line-height:1.5; overflow-wrap:anywhere; }
+
+    /* 완료 상태와 관리 버튼 */
+    .schedule-page .status { display:inline-block; padding:5px 9px; background:#eeeeeb; border-radius:7px; color:#555b52; white-space:nowrap; font-size:13px; }
+    .schedule-page button.status {width: 64px;height: 30px;padding: 0;box-sizing: border-box;border: none;cursor: pointer;font-family: inherit;}
+    .schedule-page button.status:disabled {cursor: default;}
+    .schedule-page button.status:not(:disabled):hover {filter: brightness(0.95);}
+    .schedule-page .status.done { color:var(--deep); background:#dcefd4; }
+    .schedule-page .manage-btn { padding:7px 11px; font-size:13px; min-width:72px; white-space:nowrap; }
+
+    /* 빈 목록과 일정 안내 */
+    .schedule-page .empty-message { text-align:center!important; color:var(--muted); padding:30px 12px; }
+    .schedule-page .schedule-note { font-size:13px; color:var(--muted); line-height:1.55; }
+
+    /* 일정 관리 모달과 날짜 입력 */
+    .schedule-page dialog { border:1px solid var(--line); border-radius:13px; width:min(440px,calc(100vw - 32px)); padding:24px; color:var(--ink); background:white; }
+    .schedule-page dialog::backdrop { background:rgba(21,23,21,.32); }
+    .schedule-page .dialog-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; }
+    .schedule-page .dialog-close { border:0; background:none; font-size:24px; color:var(--muted); }
+    .schedule-page .date-input { width:100%; height:44px; border:1px solid #c9d8c3; border-radius:8px; padding:8px 12px; font:inherit; margin:8px 0 14px; }
+    .schedule-page .dialog-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:20px; }
+
+    /* 비활성화 버튼 */
+    .schedule-page button:disabled { opacity:.55; cursor:not-allowed; }
+
+    /* 반응형 스타일 · 600px 이하 */
+    @media (max-width:600px) {
+        .schedule-page .schedule-card { padding:16px 12px; }
+        .schedule-page h1 { font-size:24px; }
+        .schedule-page h2 { font-size:18px; }
+        .schedule-page .month-nav { grid-template-columns:1fr auto; gap:5px; }
+        .schedule-page .month-nav > div[aria-hidden="true"] { display:none; }
+        .schedule-page .month-center { grid-column:1; gap:7px; }
+        .schedule-page .today-btn { grid-column:2; padding:6px 9px; }
+        .schedule-page .date-cell { min-height:48px; }
+        .schedule-page .date-number { width:30px; height:30px; font-size:15px; }
+        .schedule-page .legend { gap:9px; font-size:12px; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{# schedule_preview=True 일 때만 명시적인 가상 일정 예시 표시. 실제 데이터는 schedule_events로 전달. #}
+
+<section class="schedule-page" id="mompa-schedule-page"
+        data-preview="{% if schedule_preview %}true{% else %}false{% endif %}">
+    <h1>일정관리</h1>
+    <section class="panel schedule-card" aria-label="월별 달력">
+        <div class="month-nav">
+            <div aria-hidden="true"></div>
+            <div class="month-center">
+                <button type="button" class="month-arrow" id="schedule-prev" aria-label="이전 달">❮</button>
+                <h2 id="schedule-month" aria-live="polite"></h2>
+                <button type="button" class="month-arrow" id="schedule-next" aria-label="다음 달">❯</button>
+            </div>
+            <button type="button" class="outline today-btn" id="schedule-today">오늘</button>
+        </div>
+        <div class="calendar-week" aria-hidden="true">
+            <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+        </div>
+        <div id="schedule-calendar" class="calendar-grid" aria-label="날짜 선택"></div>
+        <div class="legend" aria-label="일정 분류 색상">
+            <span><i class="dot vaccination" aria-hidden="true"></i>예방접종</span>
+            <span><i class="dot checkup" aria-hidden="true"></i>건강검진</span>
+            <span><i class="dot dental" aria-hidden="true"></i>구강검진</span>
+        </div>
+    </section>
+    <section class="panel schedule-card" aria-label="건강 일정 목록">
+        <div class="list-heading">
+            <h2 id="schedule-list-title">건강 일정</h2>
+            <button type="button" id="schedule-clear-date" class="clear-date" hidden>날짜 선택 해제</button>
+        </div>
+        <div class="category-filters" aria-label="일정 분류">
+            <button type="button" class="category-filter" data-kind="all" aria-pressed="true">전체</button>
+            <button type="button" class="category-filter" data-kind="vaccination" aria-pressed="false">예방접종</button>
+            <button type="button" class="category-filter" data-kind="checkup" aria-pressed="false">건강검진</button>
+            <button type="button" class="category-filter" data-kind="dental" aria-pressed="false">구강검진</button>
+        </div>
+        <div class="table-wrap" tabindex="0" aria-label="일정 표 가로 스크롤">
+            <table>
+                <thead>
+                    <tr>
+                        <th>일정명</th>
+                        <th>권장 기간</th>
+                        <th>상태</th>
+                        <th>완료일</th>
+                    </tr>
+                </thead>
+                <tbody id="schedule-list-body">
+                {% for event in schedule_events %}
+                    <tr data-event-id="{{ event.id }}">
+                        <td><span class="event-name"><i class="dot {% if event.category == 'annual_vaccination' or event.category == 'risk_vaccination' %}vaccination{% else %}{{ event.category }}{% endif %}" aria-hidden="true"></i>{{ event.name }}</span></td>
+                        <td>{{ event.range_start }} ~ {{ event.range_end }}</td>
+                        <td>
+                            <button type="button" class="status {% if event.completed_date %}done{% endif %}" {% if event.read_only %}disabled{% endif %}>
+                                {% if event.completed_date %}
+                                    완료
+                                {% else %}
+                                    미완료
+                                {% endif %}
+                            </button>
+                        </td>
+                        <td>{{ event.completed_date|default:"-" }}</td>
+                    </tr>
+                    {% endfor %}
+
+                    <tr id="schedule-empty-row" hidden>
+                        <td colspan="4" class="empty-message">표시할 건강 일정이 없습니다.</td>
+                    </tr>
+                </tbody>
+            </table>   
+
+        </div>
+    </section>
+    <p class="schedule-note">
+        {% if schedule_preview %}
+        표시된 일정은 화면 구성용 예시이며 실제 건강 권장 일정이 아닙니다.
+        {% else %}
+        권장 일정은 참고용이며 실제 검진·접종일은 의료진과 확인해 주세요.
+        {% endif %}
+    </p>
+
+    <!-- 미완료 또는 완료 버튼을 클릭했을 때 나타나는 팝업창 -->
+    <dialog id="schedule-record-dialog" aria-labelledby="schedule-dialog-title">
+        <form method="POST" action="{% url 'schedule:schedule_complete' %}">
+            {% csrf_token %}
+
+            <input type="hidden" name="child_id" value="{{ child.child_id }}">
+            <input type="hidden" name="rule_id" id="schedule-rule-id">
+
+            <div class="dialog-head">
+                <h2 id="schedule-dialog-title">완료 기록</h2>
+                <button type="button" class="dialog-close" aria-label="닫기" onclick="this.closest('dialog').close()">×</button>
+            </div>
+
+            <label for="schedule-record-date">실제 완료일</label>
+            <input type="date" name="completed_date" id="schedule-record-date" class="date-input" min="{{ child.birth_date|date:'Y-m-d' }}" required>
+
+            <div class="dialog-actions">
+                <button type="button" class="outline" onclick="this.closest('dialog').close()">닫기</button>
+                <button type="submit" class="btn">완료일 저장</button>
+            </div>
+        </form>
+    </dialog>
+    <!-- 미완료 또는 완료 버튼을 클릭했을 때 나타나는 팝업창 끝-->
+</section>
+
+{# 실제 데이터 배열: [{id,name,category,date,range_start,range_end,completed_date}] #}
+{# 날짜 형식 YYYY-MM-DD, date는 표시용 기준 날짜이며 권장/실제 날짜를 혼동하지 않음. #}
+{% if schedule_events %}{{ schedule_events|json_script:"mompa-schedule-events" }}{% endif %}
+{# 현재 base.html에는 우측 별도 block이 없어서 화면 확인용으로 기존 profile 앞에 임시 삽입. #}
+{# 실제 schedule_children은 권한 검증된 아이 목록만 전달하며 item.url은 아이 전환 URL. #}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(() => {
+    'use strict';
+    const page = document.getElementById('mompa-schedule-page');
+    if (!page) return;
+    const calendar = document.getElementById('schedule-calendar');
+    const body = document.getElementById('schedule-list-body');
+    const today = new Date();
+    const pad = n => String(n).padStart(2,'0');
+    const iso = (y,m,d) => y + '-' + pad(m+1) + '-' + pad(d);
+    const todayISO = iso(today.getFullYear(),today.getMonth(),today.getDate());
+    let year = today.getFullYear(), month = today.getMonth(), selectedDate = null, kind = 'all';
+    const initialPrefix = year+'-'+pad(month+1);
+    const preview = page.dataset.preview === 'true';
+    const dataNode = document.getElementById('mompa-schedule-events');
+    let events = [];
+    if (dataNode) {
+        try { const value = JSON.parse(dataNode.textContent); if (Array.isArray(value)) events = value; }
+        catch (error) { console.warn('일정 데이터를 읽지 못했습니다.'); }
+    } else if (preview) {
+        events = [
+            {id:'sample-1',name:'예방접종',category:'vaccination',date:initialPrefix+'-08',range_start:initialPrefix+'-01',range_end:initialPrefix+'-15',completed_date:initialPrefix+'-08'},
+            {id:'sample-2',name:'영유아 건강검진',category:'checkup',date:initialPrefix+'-14',range_start:initialPrefix+'-01',range_end:initialPrefix+'-28',completed_date:null},
+            {id:'sample-3',name:'구강검진',category:'dental',date:initialPrefix+'-23',range_start:initialPrefix+'-10',range_end:initialPrefix+'-28',completed_date:null}
+        ];
+    }
+    const category = e => ['annual_vaccination','risk_vaccination'].includes(e.category) ? 'vaccination' :
+        ['vaccination','checkup','dental'].includes(e.category) ? e.category : 'other';
+    const categoryNames = {vaccination:'예방접종',checkup:'건강검진',dental:'구강검진',other:'기타 일정'};
+    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+    const dateValue = value => typeof value === 'string' && datePattern.test(value) ? value : null;
+    const shortDate = value => dateValue(value) ? value.slice(5).replace('-','.') : '—';
+    const create = (tag, className, value) => {
+        const n=document.createElement(tag); if(className) n.className=className;
+        if(value!==undefined) n.textContent=value; return n;
+    };
+    const filtered = e => kind === 'all' || category(e) === kind;
+    const monthEvents = () => {
+        const first=iso(year,month,1), last=iso(year,month,new Date(year,month+1,0).getDate());
+        return events.filter(e=>{
+            const date=dateValue(e.date), start=dateValue(e.range_start), end=dateValue(e.range_end), done=dateValue(e.completed_date);
+            return (date && date>=first && date<=last) || (start && end && start<=last && end>=first) || (done && done>=first && done<=last);
+        }).filter(filtered).sort((a,b)=>String(a.date||a.range_start||'').localeCompare(String(b.date||b.range_start||'')));
+    };
+    // 선택한 월의 달력과 목록을 함께 다시 표시합니다.
+    function render() {
+        document.getElementById('schedule-month').textContent=year+'년 '+(month+1)+'월';
+        document.getElementById('schedule-list-title').textContent=selectedDate ? (month+1)+'월 '+Number(selectedDate.slice(-2))+'일 건강 일정' : (month+1)+'월 건강 일정';
+        document.getElementById('schedule-clear-date').hidden=!selectedDate;
+        calendar.replaceChildren();
+        const rows=monthEvents(), firstDay=new Date(year,month,1).getDay(), lastDay=new Date(year,month+1,0).getDate();
+        const cellCount=Math.ceil((firstDay+lastDay)/7)*7;
+        for(let i=0;i<cellCount;i++){
+            const day=i-firstDay+1;
+            if(day<1||day>lastDay){const empty=create('span','date-cell empty');empty.setAttribute('aria-hidden','true');calendar.append(empty);continue;}
+            const key=iso(year,month,day);
+            const matched=rows.filter(e=>e.date===key || e.completed_date===key);
+            const kinds=[...new Set(matched.map(category))];
+            const button=create('button','date-cell');button.type='button';
+            const number=create('span','date-number',day);button.append(number);
+            if(key===todayISO){button.classList.add('today');button.setAttribute('aria-current','date');}
+            button.classList.toggle('selected',key===selectedDate);
+            button.setAttribute('aria-pressed',String(key===selectedDate));
+            button.setAttribute('aria-label',key+(matched.length?' '+matched.length+'개 일정: '+matched.map(x=>x.name).join(', '):''));
+            if(kinds.length===1){button.dataset.kind=kinds[0];}
+            if(kinds.length>1){const dots=create('span','date-dots');kinds.forEach(k=>dots.append(create('i','dot '+k)));button.append(dots);}
+            button.addEventListener('click',()=>{selectedDate=selectedDate===key?null:key;render();});
+            calendar.append(button);
+        }
+        // 선택한 날짜의 일정만 표시합니다. 테이블 행은 Django에서 생성합니다.
+        const visible = selectedDate ? rows.filter(e => e.date === selectedDate || e.completed_date === selectedDate || (dateValue(e.range_start) && dateValue(e.range_end) && e.range_start <= selectedDate && e.range_end >= selectedDate)) : rows;
+        const visibleIds = new Set(visible.map(e => String(e.id)));
+        body.querySelectorAll('tr[data-event-id]').forEach(row => {
+            row.hidden = !visibleIds.has(row.dataset.eventId);
+        });
+        const emptyRow = document.getElementById('schedule-empty-row');
+        emptyRow.hidden = visible.length > 0;
+        emptyRow.cells[0].textContent = selectedDate ? '선택한 날짜에 표시할 일정이 없습니다.' : '표시할 건강 일정이 없습니다.';
+    };
+
+    function openRecord(e) {
+        const dialog=document.getElementById('schedule-record-dialog');
+        document.getElementById('schedule-dialog-title').textContent=(e.name||'일정')+' 완료 기록';
+
+        document.getElementById('schedule-rule-id').value = e.id;   //어떤 건강 일정의 완료 버튼을 눌렀는지 서버에 전달하는 역할
+
+        const field=document.getElementById('schedule-record-date');
+        field.max=todayISO;
+        field.value=dateValue(e.completed_date)||todayISO;
+
+        if(typeof dialog.showModal==='function') dialog.showModal();
+    };
+
+    // 페이지가 열릴 때 상태 버튼의 클릭 이벤트를 한 번만 연결합니다.
+    body.querySelectorAll('tr[data-event-id]').forEach(row => {
+        const button = row.querySelector('button.status');
+
+        button.addEventListener('click', () => {
+            const event = events.find(e => String(e.id) === row.dataset.eventId);
+            if (event && !event.read_only) openRecord(event);
+        });
+    });
+
+    function changeMonth(delta){
+        const next=new Date(year,month+delta,1);year=next.getFullYear();month=next.getMonth();selectedDate=null;render();
+    };
+
+    document.getElementById('schedule-prev').addEventListener('click',()=>changeMonth(-1));
+    document.getElementById('schedule-next').addEventListener('click',()=>changeMonth(1));
+    document.getElementById('schedule-today').addEventListener('click',()=>{year=today.getFullYear();month=today.getMonth();selectedDate=todayISO;render();});
+    document.getElementById('schedule-clear-date').addEventListener('click',()=>{selectedDate=null;render();});
+    page.querySelectorAll('.category-filter').forEach(button=>button.addEventListener('click',()=>{
+        kind=button.dataset.kind;page.querySelectorAll('.category-filter').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));render();
+    }));
+
+    render(); //달력과 건강 일정 목록을 출력하는 함수
+})();
+</script>
+{% endblock %}

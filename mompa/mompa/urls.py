@@ -22,6 +22,7 @@ urlpatterns = [
     path('', include('home.urls')),
     path('child/', include('child.urls')),
     path('member/', include('member.urls')),
+    path('schedule/', include('schedule.urls')),
 ]
 
 

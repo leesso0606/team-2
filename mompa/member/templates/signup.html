@@ -6,20 +6,29 @@
 
 {% block extra_css %}
     <style>
+
         /* 회원가입 화면에만 적용 */
         main.signup-layout { margin-bottom: 0; flex: 1; display: flex; background: #fff; border-inline: 1px solid var(--line); }
         .signup-layout + .footer { margin-top: 0; }
         .signup-layout .full-content { display: flex; width: 100%; }
+
+        /* 회원가입 양식 배치 */
         .signup-page { width: 100%; display: grid; place-items: center; padding: 48px 24px; }
         .signup-page .auth-card { width: 100%; max-width: 450px; padding: 0; }
         .signup-page h1 { margin-bottom: 30px; }
+
+        /* 회원 정보 입력란 */
         .signup-page .signup-field + .signup-field { margin-top: 16px; }
         .signup-page .signup-field label { margin: 0 0 7px; }
         .signup-page .signup-field input { height: 46px; font: inherit; letter-spacing: normal; }
         .signup-page .signup-field input::placeholder { color: #7c8279; }
+
+        /* 입력란과 확인 버튼 */
         .signup-page .field-row { gap: 8px; }
         .signup-page .field-row input { flex: 1; min-width: 0; }
         .signup-page .field-row .outline { flex-shrink: 0; min-height: 46px; padding: 0 13px; font: 600 14px 'Pretendard', sans-serif; cursor: pointer; }
+
+        /* 약관 동의와 개인정보 안내 */
         .signup-page .terms { border-top: 1px solid var(--line); margin-top: 26px; padding-top: 20px; }
         .signup-page .terms h2 { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
         .signup-page .terms-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; }
@@ -28,10 +37,12 @@
         .signup-page .required-label { color: var(--deep); font-weight: 600; }
         .signup-page .terms-row a, .signup-page .privacy-notice a { color: var(--muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
         .signup-page .privacy-notice { color: var(--muted); font-size: 13px; line-height: 1.6; margin-top: 9px; }
+
+        /* 가입 버튼과 키보드 포커스 */
         .signup-page .signup-submit { display: flex; width: 100%; justify-content: center; min-height: 46px; margin-top: 24px; cursor: pointer; }
         .signup-page input:focus-visible, .signup-page button:focus-visible, .signup-page a:focus-visible { outline: 2px solid #83a676; outline-offset: 2px; }
 
-        /* 입력값 검사 안내 문구 */
+        /* 아이와의 관계 선택 및 직접 입력 */
         .signup-page .choices { border: 0; padding: 0; min-width: 0; margin: 16px 0; }
         .signup-page .choices legend { padding: 0; margin-bottom: 7px; font-weight: 600; }
         .signup-page .options { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
@@ -43,9 +54,12 @@
         .signup-page [hidden] { display: none !important; }
         .signup-page #custom_relation { margin-top: 8px; }
 
+        /* 반응형 스타일 · 360px 이하 */
         @media(max-width:360px) {
             .signup-page .options { grid-template-columns: repeat(2,1fr); }
         }
+
+        /* 입력값 검사 안내 문구 */
         .signup-page .check-msg { font-size: 13px; font-weight: 500; margin-top: 6px; line-height: 1.5; }
 
         /* 안내 문구가 없으면 영역 숨김 */
@@ -63,10 +77,12 @@
         /* 비활성화 버튼 */
         .signup-page button:disabled { opacity: 0.5; cursor: not-allowed; }
 
+        /* 반응형 스타일 · 780px 이하 */
         @media (max-width: 780px) {
             .signup-page { padding: 36px 18px; }
         }
 
+        /* 반응형 스타일 · 380px 이하 */
         @media (max-width: 380px) {
             .signup-page { padding-inline: 14px; }
             .signup-page .field-row .outline { padding-inline: 9px; }
