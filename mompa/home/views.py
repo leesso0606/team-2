@@ -1,5 +1,4 @@
 from django.shortcuts import render,redirect
-from django.conf import settings
 from member.models import Member
 from django.http import Http404
 from django.utils import timezone
@@ -62,18 +61,4 @@ def Member_id(request, member_id):
     }
 
     # 7. 로그인 회원 홈페이지 출력
-    return render(request, 'home/index.html', context)
-
-
-
-# 로그인 상태 시연 - 아이 등록 완료
-def demo_with_child(request):
-    if not settings.DEBUG:
-        raise Http404
-    context = {
-        'is_demo': True,
-        'is_logged_in': True,
-        'show_sidebar': True,
-        'has_child': True,
-    }
     return render(request, 'home/index.html', context)

@@ -86,6 +86,15 @@
     .schedule-page .dialog-close { border:0; background:none; font-size:24px; color:var(--muted); }
     .schedule-page .date-input { width:100%; height:44px; border:1px solid #c9d8c3; border-radius:8px; padding:8px 12px; font:inherit; margin:8px 0 14px; }
     .schedule-page .dialog-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:20px; }
+    .schedule-page #schedule-cancel { order:-1; margin-right:auto; }
+    /* 제품별 접종 기록 */
+    .schedule-page .product-list { border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin-bottom:14px; font-size:14px; }
+    .schedule-page .product-notice { margin:0 0 6px; padding:10px 12px; border-radius:6px; background:#edf3e8; color:var(--deep); font-size:13px; line-height:1.65; word-break:keep-all; }
+    .schedule-page .product-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:6px 0; }
+    .schedule-page .product-row .manage-btn { margin-left:auto; }
+    .schedule-page .product-history { border:0; color:var(--deep); background:#edf5e6; border-radius:6px; padding:5px 8px; font:inherit; }
+    .schedule-page .product-help { color:var(--muted); font-size:13px; line-height:1.5; margin:4px 0 10px; }
+    .schedule-page #product-fields { border:0; padding:0; margin:0; min-width:0; }
 
     /* 비활성화 버튼 */
     .schedule-page button:disabled { opacity:.55; cursor:not-allowed; }
@@ -107,10 +116,8 @@
 {% endblock %}
 
 {% block content %}
-{# schedule_preview=True 일 때만 명시적인 가상 일정 예시 표시. 실제 데이터는 schedule_events로 전달. #}
 
-<section class="schedule-page" id="mompa-schedule-page"
-        data-preview="{% if schedule_preview %}true{% else %}false{% endif %}">
+<section class="schedule-page" id="mompa-schedule-page">
     <h1>일정관리</h1>
     <section class="panel schedule-card" aria-label="월별 달력">
         <div class="month-nav">
@@ -143,6 +150,55 @@
             <button type="button" class="category-filter" data-kind="checkup" aria-pressed="false">건강검진</button>
             <button type="button" class="category-filter" data-kind="dental" aria-pressed="false">구강검진</button>
         </div>
+        <!-- 제품별 접종 기록 시작 -->
+        {% if product_groups %}
+        <div class="product-list" id="product-list">
+            <p class="product-notice">백신 종류에 따라 접종 횟수와 일정이 달라질 수 있습니다. 실제로 접종한 백신을 기록하면 해당 제품의 참고 일정이 목록에 표시됩니다.</p>
+            {% for group in product_groups %}
+            <div class="product-row">
+                <strong>{{ group.name }}</strong>
+                {% if group.mixed %}
+                    <span>여러 제품 기록이 있어 의료기관 확인이 필요합니다.</span>
+                {% elif group.selected %}
+                    <span>{{ group.selected }}</span>
+                {% else %}
+                    <span>제품 확인 필요</span>
+                {% endif %}
+                {% for item in group.choices %}
+                    {% if item.completed_date %}
+                        <button type="button" class="product-history" data-record="{{ item.id }}">{{ item.product }} {{ item.dose }}차 · {{ item.completed_date }}</button>
+                    {% endif %}
+                {% endfor %}
+                <button type="button" class="outline manage-btn" data-group="{{ group.key }}">접종 기록</button>
+            </div>
+            {% if group.reference %}
+                <p class="product-help">{{ group.name }} 표준 참고 · {{ group.reference }}</p>
+            {% endif %}
+            {% endfor %}
+            <p class="product-help">실제 접종한 제품과 차수를 기록해 주세요. 표준 연령은 참고용이며 접종 가능일은 의료기관에 확인해 주세요.</p>
+        </div>
+        {% endif %}
+        <!-- 제품별 접종 기록 끝 -->
+        <!-- 인플루엔자 접종 이력 시작 -->
+        {% if child %}
+        <section class="product-list" id="influenza-history" aria-labelledby="influenza-title">
+            <div class="product-row">
+                <strong id="influenza-title">인플루엔자(독감) 접종 기록</strong>
+                <button type="button" class="outline manage-btn" id="influenza-add" data-rule="{{ influenza_rule_id }}">+ 접종 기록 추가</button>
+            </div>
+            {% if influenza_history %}
+                <p class="product-help">최근 접종일부터 표시합니다. 날짜를 선택하면 기록을 수정하거나 취소할 수 있습니다.</p>
+                <div class="product-row">
+                    {% for item in influenza_history %}
+                        <button type="button" class="product-history" data-influenza="{{ item.id }}">{{ item.completed_date }}</button>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="product-help">등록된 인플루엔자 접종 기록이 없습니다.</p>
+            {% endif %}
+        </section>
+        {% endif %}
+        <!-- 인플루엔자 접종 이력 끝 -->
         <div class="table-wrap" tabindex="0" aria-label="일정 표 가로 스크롤">
             <table>
                 <thead>
@@ -157,7 +213,7 @@
                 {% for event in schedule_events %}
                     <tr data-event-id="{{ event.id }}">
                         <td><span class="event-name"><i class="dot {% if event.category == 'annual_vaccination' or event.category == 'risk_vaccination' %}vaccination{% else %}{{ event.category }}{% endif %}" aria-hidden="true"></i>{{ event.name }}</span></td>
-                        <td>{{ event.range_start }} ~ {{ event.range_end }}</td>
+                        <td>{% if event.category == 'annual_vaccination' %}—{% elif event.mixed %}의료기관 확인 필요{% elif event.group %}표준 참고 · {{ event.age }}{% else %}{{ event.range_start }} ~ {{ event.range_end }}{% endif %}</td>
                         <td>
                             <button type="button" class="status {% if event.completed_date %}done{% endif %}" {% if event.read_only %}disabled{% endif %}>
                                 {% if event.completed_date %}
@@ -180,11 +236,7 @@
         </div>
     </section>
     <p class="schedule-note">
-        {% if schedule_preview %}
-        표시된 일정은 화면 구성용 예시이며 실제 건강 권장 일정이 아닙니다.
-        {% else %}
         권장 일정은 참고용이며 실제 검진·접종일은 의료진과 확인해 주세요.
-        {% endif %}
     </p>
 
     <!-- 미완료 또는 완료 버튼을 클릭했을 때 나타나는 팝업창 -->
@@ -194,18 +246,32 @@
 
             <input type="hidden" name="child_id" value="{{ child.child_id }}">
             <input type="hidden" name="rule_id" id="schedule-rule-id">
+            <input type="hidden" name="schedule_id" id="influenza-record-id" disabled>
 
             <div class="dialog-head">
                 <h2 id="schedule-dialog-title">완료 기록</h2>
                 <button type="button" class="dialog-close" aria-label="닫기" onclick="this.closest('dialog').close()">×</button>
             </div>
 
+            <!-- 접종 제품 및 차수 선택 시작 -->
+            <fieldset id="product-fields" hidden disabled>
+                <input type="hidden" name="group" id="product-group">
+                <input type="hidden" name="record_id" id="product-record">
+                <label for="product-type">접종 제품·종류</label>
+                <select class="date-input" name="product" id="product-type" required></select>
+                <label for="product-dose">실제 접종 차수</label>
+                <select class="date-input" name="dose" id="product-dose" required></select>
+                <p class="product-help" id="product-message" role="status"></p>
+            </fieldset>
+            <!-- 접종 제품 및 차수 선택 끝 -->
             <label for="schedule-record-date">실제 완료일</label>
             <input type="date" name="completed_date" id="schedule-record-date" class="date-input" min="{{ child.birth_date|date:'Y-m-d' }}" required>
 
             <div class="dialog-actions">
                 <button type="button" class="outline" onclick="this.closest('dialog').close()">닫기</button>
                 <button type="submit" class="btn">완료일 저장</button>
+                <button type="submit" class="outline" id="schedule-cancel" name="cancel_date" formnovalidate hidden
+                        onclick="return confirm('완료 기록을 취소하시겠습니까?')">완료 취소</button>
             </div>
         </form>
     </dialog>
@@ -215,6 +281,7 @@
 {# 실제 데이터 배열: [{id,name,category,date,range_start,range_end,completed_date}] #}
 {# 날짜 형식 YYYY-MM-DD, date는 표시용 기준 날짜이며 권장/실제 날짜를 혼동하지 않음. #}
 {% if schedule_events %}{{ schedule_events|json_script:"mompa-schedule-events" }}{% endif %}
+{{ product_groups|json_script:"product-groups" }}
 {# 현재 base.html에는 우측 별도 block이 없어서 화면 확인용으로 기존 profile 앞에 임시 삽입. #}
 {# 실제 schedule_children은 권한 검증된 아이 목록만 전달하며 item.url은 아이 전환 URL. #}
 {% endblock %}
@@ -232,19 +299,11 @@
     const iso = (y,m,d) => y + '-' + pad(m+1) + '-' + pad(d);
     const todayISO = iso(today.getFullYear(),today.getMonth(),today.getDate());
     let year = today.getFullYear(), month = today.getMonth(), selectedDate = null, kind = 'all';
-    const initialPrefix = year+'-'+pad(month+1);
-    const preview = page.dataset.preview === 'true';
     const dataNode = document.getElementById('mompa-schedule-events');
     let events = [];
     if (dataNode) {
         try { const value = JSON.parse(dataNode.textContent); if (Array.isArray(value)) events = value; }
         catch (error) { console.warn('일정 데이터를 읽지 못했습니다.'); }
-    } else if (preview) {
-        events = [
-            {id:'sample-1',name:'예방접종',category:'vaccination',date:initialPrefix+'-08',range_start:initialPrefix+'-01',range_end:initialPrefix+'-15',completed_date:initialPrefix+'-08'},
-            {id:'sample-2',name:'영유아 건강검진',category:'checkup',date:initialPrefix+'-14',range_start:initialPrefix+'-01',range_end:initialPrefix+'-28',completed_date:null},
-            {id:'sample-3',name:'구강검진',category:'dental',date:initialPrefix+'-23',range_start:initialPrefix+'-10',range_end:initialPrefix+'-28',completed_date:null}
-        ];
     }
     const category = e => ['annual_vaccination','risk_vaccination'].includes(e.category) ? 'vaccination' :
         ['vaccination','checkup','dental'].includes(e.category) ? e.category : 'other';
@@ -266,6 +325,9 @@
     };
     // 선택한 월의 달력과 목록을 함께 다시 표시합니다.
     function render() {
+        page.querySelectorAll('#product-list, #influenza-history').forEach(list => {
+            list.hidden = kind !== 'all' && kind !== 'vaccination';
+        });
         document.getElementById('schedule-month').textContent=year+'년 '+(month+1)+'월';
         document.getElementById('schedule-list-title').textContent=selectedDate ? (month+1)+'월 '+Number(selectedDate.slice(-2))+'일 건강 일정' : (month+1)+'월 건강 일정';
         document.getElementById('schedule-clear-date').hidden=!selectedDate;
@@ -300,18 +362,106 @@
         emptyRow.cells[0].textContent = selectedDate ? '선택한 날짜에 표시할 일정이 없습니다.' : '표시할 건강 일정이 없습니다.';
     };
 
-    function openRecord(e) {
-        const dialog=document.getElementById('schedule-record-dialog');
-        document.getElementById('schedule-dialog-title').textContent=(e.name||'일정')+' 완료 기록';
+    const dialog = document.getElementById('schedule-record-dialog');
+    const groups = JSON.parse(document.getElementById('product-groups').textContent);
+    const fields = document.getElementById('product-fields');
+    const product = document.getElementById('product-type');
+    const dose = document.getElementById('product-dose');
+    const message = document.getElementById('product-message');
+    let currentGroup;
 
-        document.getElementById('schedule-rule-id').value = e.id;   //어떤 건강 일정의 완료 버튼을 눌렀는지 서버에 전달하는 역할
+    // 차수 변경 시 완료일과 취소 대상도 해당 기록으로 교체합니다.
+    function setRecord(e) {
+        const influenza = e?.category === 'annual_vaccination';
+        const influenzaId = document.getElementById('influenza-record-id');
+        influenzaId.disabled = !influenza;
+        influenzaId.value = e?.schedule_id || '';
+        document.getElementById('schedule-rule-id').value = e?.rule_id || e?.id || '';
+        document.getElementById('product-record').value = e?.record_id || '';
+        dialog.querySelector('.btn').disabled = !e;
 
         const field=document.getElementById('schedule-record-date');
         field.max=todayISO;
-        field.value=dateValue(e.completed_date)||todayISO;
+        field.setCustomValidity('');
+        field.value=dateValue(e?.completed_date) || (currentGroup || influenza ? '' : todayISO);
+
+        // 완료된 일정만 취소할 수 있도록 기존 완료일을 별도로 보관합니다.
+        const cancelButton=document.getElementById('schedule-cancel');
+        cancelButton.hidden=!e?.completed_date;
+        cancelButton.value=e?.completed_date||'';
+    }
+
+    // 제품을 모르면 임의로 차수와 기준 번호를 선택하지 않습니다.
+    function updateDose(selectedDose) {
+        const choices = currentGroup.choices.filter(item => item.product === product.value);
+        dose.replaceChildren(new Option(choices.length ? '차수 선택' : '제품 확인 후 선택 가능', ''));
+        for (const item of choices) {
+            dose.add(new Option(item.dose + '차' + (item.record_id ? ' (기록 있음)' : ''), item.dose));
+        }
+        dose.disabled = !choices.length;
+        dose.value = selectedDose || '';
+        updateProductRecord();
+    }
+
+    function updateProductRecord() {
+        const item = currentGroup.choices.find(row => row.product === product.value && String(row.dose) === dose.value);
+        setRecord(item);
+        if (product.value === 'unknown') {
+            message.textContent = '백신 종류에 따라 접종 횟수가 달라 정확한 기록을 위해 제품 확인이 필요합니다. 예방접종 기록 또는 접종 의료기관에서 확인한 후 등록해 주세요.';
+        } else if (currentGroup.mixed || (currentGroup.selected && product.value && product.value !== currentGroup.selected)) {
+            message.textContent = '서로 다른 제품의 접종 이력은 의료기관에 확인해 주세요.';
+        } else {
+            message.textContent = item?.record_id ? '선택한 차수의 기존 완료 기록입니다.' : '과거 기록도 실제 접종한 차수와 날짜로 입력해 주세요.';
+        }
+    }
+    product.addEventListener('change', () => updateDose());
+    dose.addEventListener('change', updateProductRecord);
+
+    function openRecord(e) {
+        currentGroup = groups.find(group => group.key === e.group);
+        fields.hidden = fields.disabled = !currentGroup;
+        document.getElementById('schedule-dialog-title').textContent = (currentGroup?.name || e.name) + ' 완료 기록';
+        if (currentGroup) {
+            document.getElementById('product-group').value = currentGroup.key;
+            product.replaceChildren(new Option('제품·종류 선택', ''));
+            const labels = new Map(currentGroup.choices.map(item => [item.product, item.label]));
+            for (const [code, label] of labels) product.add(new Option(label, code));
+            product.add(new Option(currentGroup.unknown, 'unknown'));
+            product.value = e.product || currentGroup.selected;
+            updateDose(e.dose);
+        } else {
+            setRecord(e);
+        }
 
         if(typeof dialog.showModal==='function') dialog.showModal();
     };
+
+    // 월과 관계없이 과거 접종을 등록하고 기존 이력을 수정할 수 있습니다.
+    page.querySelectorAll('#product-list .product-row button').forEach(button => {
+        button.addEventListener('click', () => {
+            const record = events.find(item => String(item.id) === button.dataset.record);
+            openRecord(record || {group: button.dataset.group});
+        });
+    });
+
+    // 인플루엔자 신규 등록과 개별 이력 수정에 기존 팝업을 사용합니다.
+    const addInfluenza = document.getElementById('influenza-add');
+    addInfluenza?.addEventListener('click', () => {
+        openRecord({name: '인플루엔자(독감)', rule_id: addInfluenza.dataset.rule, category: 'annual_vaccination'});
+    });
+    page.querySelectorAll('[data-influenza]').forEach(button => {
+        button.addEventListener('click', () => {
+            const item = events.find(row => row.id === button.dataset.influenza);
+            if (item) openRecord(item);
+        });
+    });
+    document.getElementById('schedule-record-date').addEventListener('input', event => {
+        const field = event.target;
+        const record = document.getElementById('influenza-record-id');
+        const duplicate = !record.disabled && events.some(item => item.category === 'annual_vaccination'
+            && String(item.schedule_id) !== record.value && item.completed_date === field.value);
+        field.setCustomValidity(duplicate ? '해당 날짜에 이미 인플루엔자 접종 기록이 있습니다.' : '');
+    });
 
     // 페이지가 열릴 때 상태 버튼의 클릭 이벤트를 한 번만 연결합니다.
     body.querySelectorAll('tr[data-event-id]').forEach(row => {

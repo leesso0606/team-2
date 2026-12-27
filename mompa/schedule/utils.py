@@ -82,7 +82,7 @@ def get_vaccination_events(child):
     events = []
     rule_ids = get_standard_rule_ids()
     rules = ScheduleRule.objects.filter(category='vaccination', rule_id__in=rule_ids)
-    completed = dict(ChildSchedule.objects.filter(child=child).values_list('rule_id', 'completed_date'))
+    completed = dict(ChildSchedule.objects.filter(child=child, rule__in=rules).values_list('rule_id', 'completed_date'))
 
     for rule in rules:
         start_date = add_age(child.birth_date, rule.age_from, rule.age_unit)
@@ -125,6 +125,95 @@ def get_vaccination_events(child):
 
 
 # -------------------------------------------------------------
+
+
+# 제품별 기준 번호는 실제 접종 차수 순서로 관리
+PRODUCT_GROUPS = {
+    'rotavirus': ('로타바이러스', '제품 모름', {
+        'RV1': ('로타릭스(RV1, 1가)', [41, 42]),
+        'RV5': ('로타텍(RV5, 5가)', [43, 44, 45]),
+    }),
+    'japanese_encephalitis': ('일본뇌염', '종류 모름', {
+        'IJEV': ('불활성화 백신(IJEV)', [48, 49, 50, 51, 52]),
+        'LJEV': ('약독화 생백신(LJEV)', [53, 54]),
+    }),
+}
+
+
+# 가이드의 표시 유형과 그룹, DB의 예방접종 분류와 차수가 모두 일치해야 사용
+def get_product_rules():
+    path = Path(__file__).resolve().parent / 'data' / 'mompa_schedule_rule_guide_v0.2.csv'
+    with open(path, encoding='utf-8-sig') as file:
+        guide = {int(row['rule_id']): row for row in csv.DictReader(file)
+                 if row['display_mode'] == 'product_selection'}
+    rules = ScheduleRule.objects.filter(category='vaccination', pk__in=guide).in_bulk()
+    products = {}
+    for group, (_, _, options) in PRODUCT_GROUPS.items():
+        for product, (label, ids) in options.items():
+            for dose, rule_id in enumerate(ids, 1):
+                rule = rules.get(rule_id)
+                if rule and rule.round_no == dose and guide[rule_id]['selection_group'] == group:
+                    products[rule_id] = (rule, group, product, label, guide[rule_id]['source_age'])
+    return products
+
+
+# 저장된 접종 기록에서 아이별 경로를 매번 다시 판단합니다.
+def get_product_events(child):
+    rules = get_product_rules()
+    records = {record.rule_id: record for record in ChildSchedule.objects.filter(child=child, rule_id__in=rules)}
+    groups = []
+    events = []
+    for key, (name, unknown, _) in PRODUCT_GROUPS.items():
+        choices = []
+        for rule_id, (rule, group, product, label, age) in rules.items():
+            if group != key:
+                continue
+            record = records.get(rule_id)
+            choices.append({
+                'id': rule_id, 'group': key, 'product': product, 'label': label, 'dose': rule.round_no,
+                'name': f'{rule.name} {rule.round_no}차', 'category': 'vaccination', 'age': age,
+                'completed_date': record.completed_date.isoformat() if record else None,
+                'record_id': record.pk if record else None,
+            })
+        if not choices:
+            continue
+        paths = {item['product'] for item in choices if item['record_id']}
+        selected = next(iter(paths)) if len(paths) == 1 else ''
+        mixed = len(paths) > 1
+        reference = ' · '.join(f"{item['dose']}차 {item['age']}" for item in choices if item['product'] == selected)
+        groups.append({'key': key, 'name': name, 'unknown': unknown, 'choices': choices,
+                       'selected': selected, 'mixed': mixed, 'reference': reference})
+
+        # 단일 경로만 표준 연령 구간으로 표시하고 혼용 시 실제 기록만 표시
+        for item in choices:
+            if not item['record_id'] and item['product'] != selected:
+                continue
+            rule = rules[item['id']][0]
+            start = end = None
+            if not mixed and rule.age_to is not None:
+                start = add_age(child.birth_date, rule.age_from, rule.age_unit).isoformat()
+                end = (add_age(child.birth_date, rule.age_to + 1, rule.age_unit) - timedelta(days=1)).isoformat()
+            # 표준 연령은 월별 목록 필터에만 사용하며 특정 접종일을 생성하지 않습니다.
+            events.append({**item, 'date': None, 'range_start': start, 'range_end': end, 'mixed': mixed})
+    return groups, events
+
+
+INFLUENZA_RULE_ID = 60
+
+
+# 반복 접종은 기록별로 구분하고 달력에 실제 완료일만 전달합니다.
+def get_influenza_history(child):
+    records = ChildSchedule.objects.filter(
+        child=child, rule_id=INFLUENZA_RULE_ID, rule__category='annual_vaccination'
+    ).order_by('-completed_date', '-schedule_id')
+    return [{
+        'id': f'flu-{record.schedule_id}',
+        'schedule_id': record.schedule_id,
+        'rule_id': record.rule_id,
+        'category': 'annual_vaccination',
+        'name': '인플루엔자(독감)',
+        'completed_date': record.completed_date.isoformat(),
+    } for record in records]
 
 
 # 메인페이지 다가오는 건강 일정 조회
