@@ -155,10 +155,11 @@
         <div>
             <b>{{ event.name }}</b>
             <small>
-                {{ event.start_date|date:"n월 j일" }}
+                {% if event.recommended_from %}선행 접종 기준 참고 · {% endif %}{{ event.start_date|date:"n월 j일" }}
                 {% if event.start_date != event.end_date %}
                     ~ {{ event.end_date|date:"n월 j일" }}
                 {% endif %}
+                {% if event.conflict %}<br>의료기관 확인 필요{% endif %}
             </small>
         </div>
 

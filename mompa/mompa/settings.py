@@ -54,7 +54,8 @@ INSTALLED_APPS = [
     'home',
     'child.apps.ChildConfig',
     'member',
-    'schedule'
+    'schedule',
+    'family',
 ]
 
 MIDDLEWARE = [

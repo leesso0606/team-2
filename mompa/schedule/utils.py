@@ -6,8 +6,6 @@
 from datetime import date, timedelta
 from django.utils import timezone
 from calendar import monthrange
-import csv
-from pathlib import Path
 
 # 기준 날짜에 연령 단위 더하기
 def add_age(base_date, value, unit):
@@ -37,13 +35,17 @@ from .models import ScheduleRule, ChildSchedule
 # 아이별 건강검진 일정 계산
 def get_checkup_events(child):
     events = []
-    rules = ScheduleRule.objects.filter(category__in=['checkup', 'dental'])
-    completed = dict(ChildSchedule.objects.filter(child=child, rule__in=rules).values_list('rule_id', 'completed_date'))
+    rules = ScheduleRule.objects.filter(category__in=['checkup', 'dental'], display_mode='standard_reference')
+    completed = dict(ChildSchedule.objects.filter(child=child).values_list('rule_id', 'completed_date'))
 
     for rule in rules:
+        if rule.age_from is None:
+            continue
         start_date = add_age(child.birth_date, rule.age_from, rule.age_unit)
 
-        if rule.age_unit == 'month':
+        if rule.age_to is None:
+            end_date = start_date
+        elif rule.age_unit == 'month':
             end_date = add_age(child.birth_date, rule.age_to + 1, 'month') - timedelta(days=1)
         else:
             end_date = add_age(child.birth_date, rule.age_to, rule.age_unit)
@@ -66,28 +68,21 @@ def get_checkup_events(child):
 
 # 일반 건강 일정 기준 ID 조회
 def get_standard_rule_ids():
-    file_path = Path(__file__).resolve().parent / 'data' / 'mompa_schedule_rule_guide_v0.2.csv'
-
-    with open(file_path, encoding='utf-8-sig') as file:
-        reader = csv.DictReader(file)
-        return [int(row['rule_id']) for row in reader if row['display_mode'] == 'standard_reference']
-
-
-
-# -------------------------------------------------
+    return ScheduleRule.objects.filter(display_mode='standard_reference').values_list('rule_id', flat=True)
 
 
 # 아이별 일반 예방접종 일정 계산
 def get_vaccination_events(child):
     events = []
-    rule_ids = get_standard_rule_ids()
-    rules = ScheduleRule.objects.filter(category='vaccination', rule_id__in=rule_ids)
-    completed = dict(ChildSchedule.objects.filter(child=child, rule__in=rules).values_list('rule_id', 'completed_date'))
+    rules = ScheduleRule.objects.filter(category='vaccination', display_mode='standard_reference')
+    completed = dict(ChildSchedule.objects.filter(child=child).values_list('rule_id', 'completed_date'))
 
     for rule in rules:
+        if rule.age_from is None:
+            continue
         start_date = add_age(child.birth_date, rule.age_from, rule.age_unit)
 
-        if rule.age_from == rule.age_to:
+        if rule.age_to is None or rule.age_from == rule.age_to:
             end_date = start_date
         elif rule.age_unit in ('month', 'year'):
             end_date = add_age(child.birth_date, rule.age_to + 1, rule.age_unit) - timedelta(days=1)
@@ -96,18 +91,21 @@ def get_vaccination_events(child):
 
         completed_date = completed.get(rule.rule_id)
         previous_date = completed.get(rule.previous_rule_id)
-        minimum_date = None
+        recommended_from = recommended_to = None
+        conflict = False
         note = ''
 
-        # 선행 접종일 및 최소 접종 간격 확인
+        # 실제 선행 기록이 있는 경우에만 권장 간격을 계산합니다.
         if rule.previous_rule_id and not completed_date:
-            if previous_date and rule.interval_value is not None and rule.interval_unit:
-                minimum_date = add_age(previous_date, rule.interval_value, rule.interval_unit)
-
-                if minimum_date > end_date:
-                    note = ' (의료진 확인 필요)'
-            else:
+            if not previous_date:
                 note = ' (선행 기록 확인 필요)'
+            elif rule.interval_from is not None:
+                recommended_from = add_age(previous_date, rule.interval_from, rule.interval_unit)
+                recommended_to = add_age(previous_date, rule.interval_to, rule.interval_unit)
+
+                # 표준 기간과 겹치지 않으면 확인을 안내하고, 두 화면에 같은 참고 기간을 전달합니다.
+                conflict = recommended_to < start_date or recommended_from > end_date
+                start_date, end_date = recommended_from, recommended_to
 
         events.append({
             'id': rule.rule_id,
@@ -116,7 +114,9 @@ def get_vaccination_events(child):
             'date': start_date.isoformat(),
             'range_start': start_date.isoformat(),
             'range_end': end_date.isoformat(),
-            'minimum_date': minimum_date.isoformat() if minimum_date else None,
+            'conflict': conflict,
+            'recommended_from': recommended_from.isoformat() if recommended_from else None,
+            'recommended_to': recommended_to.isoformat() if recommended_to else None,
             'completed_date': completed_date.isoformat() if completed_date else None,
             'read_only': False,
         })
@@ -140,21 +140,45 @@ PRODUCT_GROUPS = {
 }
 
 
-# 가이드의 표시 유형과 그룹, DB의 예방접종 분류와 차수가 모두 일치해야 사용
+# DB의 표시 방식, 선택 그룹 및 차수가 일치하는 제품만 사용합니다.
 def get_product_rules():
-    path = Path(__file__).resolve().parent / 'data' / 'mompa_schedule_rule_guide_v0.2.csv'
-    with open(path, encoding='utf-8-sig') as file:
-        guide = {int(row['rule_id']): row for row in csv.DictReader(file)
-                 if row['display_mode'] == 'product_selection'}
-    rules = ScheduleRule.objects.filter(category='vaccination', pk__in=guide).in_bulk()
+    rules = ScheduleRule.objects.filter(category='vaccination', display_mode='product_selection').in_bulk()
     products = {}
     for group, (_, _, options) in PRODUCT_GROUPS.items():
         for product, (label, ids) in options.items():
             for dose, rule_id in enumerate(ids, 1):
                 rule = rules.get(rule_id)
-                if rule and rule.round_no == dose and guide[rule_id]['selection_group'] == group:
-                    products[rule_id] = (rule, group, product, label, guide[rule_id]['source_age'])
+                if rule and rule.round_no == dose and rule.selection_group == group:
+                    age = '연령 미지정'
+                    if rule.age_from is not None:
+                        value = str(rule.age_from)
+                        if rule.age_to is not None and rule.age_to != rule.age_from:
+                            value += f'~{rule.age_to}'
+                        unit = '세' if rule.age_unit == 'year' else rule.get_age_unit_display()
+                        age = value + unit
+                    products[rule_id] = (rule, group, product, label, age)
     return products
+
+
+# 표준 연령은 단일 시점과 연령 구간을 구분하고, 선행 접종일이 있으면 권장 간격을 우선합니다.
+def get_product_range(birth_date, rule, previous):
+    start = end = None
+    if rule.age_from is not None:
+        start = end = add_age(birth_date, rule.age_from, rule.age_unit)
+        if rule.age_to is not None and rule.age_to != rule.age_from:
+            if rule.age_unit in ('month', 'year'):
+                # 마지막 월령 또는 연령 전체를 포함합니다.
+                end = add_age(birth_date, rule.age_to + 1, rule.age_unit) - timedelta(days=1)
+            else:
+                end = add_age(birth_date, rule.age_to, rule.age_unit)
+
+    if previous and rule.interval_from is not None:
+        first = add_age(previous.completed_date, rule.interval_from, rule.interval_unit)
+        last = add_age(previous.completed_date, rule.interval_to, rule.interval_unit)
+        # 두 참고 범위가 겹치지 않아도 계산한 날짜와 확인 안내를 함께 표시합니다.
+        conflict = start is not None and (last < start or first > end)
+        return first, last, conflict
+    return start, end, False
 
 
 # 저장된 접종 기록에서 아이별 경로를 매번 다시 판단합니다.
@@ -184,17 +208,22 @@ def get_product_events(child):
         groups.append({'key': key, 'name': name, 'unknown': unknown, 'choices': choices,
                        'selected': selected, 'mixed': mixed, 'reference': reference})
 
-        # 단일 경로만 표준 연령 구간으로 표시하고 혼용 시 실제 기록만 표시
+        # 제품 혼용 시에는 기존 완료 기록만 표시합니다.
         for item in choices:
             if not item['record_id'] and item['product'] != selected:
                 continue
             rule = rules[item['id']][0]
             start = end = None
-            if not mixed and rule.age_to is not None:
-                start = add_age(child.birth_date, rule.age_from, rule.age_unit).isoformat()
-                end = (add_age(child.birth_date, rule.age_to + 1, rule.age_unit) - timedelta(days=1)).isoformat()
-            # 표준 연령은 월별 목록 필터에만 사용하며 특정 접종일을 생성하지 않습니다.
-            events.append({**item, 'date': None, 'range_start': start, 'range_end': end, 'mixed': mixed})
+            conflict = False
+            if not mixed:
+                previous = records.get(rule.previous_rule_id)
+                start, end, conflict = get_product_range(child.birth_date, rule, previous)
+            first = start.isoformat() if start else None
+            last = end.isoformat() if end else None
+            events.append({
+                **item, 'date': first, 'range_start': first, 'range_end': last,
+                'mixed': mixed, 'conflict': conflict,
+            })
     return groups, events
 
 

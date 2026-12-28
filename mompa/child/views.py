@@ -2,6 +2,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
+from family.utils import ensure_family_group
 from member.models import Member
 from .forms import ChildForm, InitialGrowthForm
 from .models import Child
@@ -28,7 +29,7 @@ def child_register(request):
     child = Child(member_id=member_id)
     data = request.POST if request.method == 'POST' else None
     form = ChildForm(data, request.FILES or None, instance=child)
-    # 측정 항목과 날짜가 모두 비어 있으면 아이만 등록합니다.
+    # 측정 항목과 날짜가 모두 비어 있으면 성장기록은 생략합니다.
     growth_form = InitialGrowthForm(data, empty_permitted=True, use_required_attribute=False)
 
     if request.method == 'POST':
@@ -45,6 +46,8 @@ def child_register(request):
                     if growth_form.has_changed():
                         growth_form.instance.child = child
                         growth_form.save()
+                    # 그룹 생성에 실패하면 아이와 최초 성장기록도 함께 취소합니다.
+                    ensure_family_group(child)
                 return redirect('home:Member_id', member_id=member_id)
 
     children = Child.objects.filter(member_id=member_id).order_by('created_at', 'child_id')

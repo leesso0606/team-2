@@ -36,7 +36,7 @@ class ScheduleTestBase(TestCase):
 class ScheduleCancelTests(ScheduleTestBase):
     def setUp(self):
         super().setUp()
-        self.rule = ScheduleRule.objects.create(pk=get_standard_rule_ids()[0], category='checkup',
+        self.rule = ScheduleRule.objects.create(pk=1, display_mode='standard_reference', category='checkup',
                                                name='검진', round_no=1, age_from=14, age_to=35, age_unit='day')
         self.data['rule_id'] = self.rule.pk
 
@@ -86,7 +86,7 @@ class ScheduleCancelTests(ScheduleTestBase):
 class InfluenzaTests(ScheduleTestBase):
     @classmethod
     def setUpTestData(cls):
-        cls.rule = ScheduleRule.objects.create(pk=60, category='annual_vaccination', name='인플루엔자(독감)',
+        cls.rule = ScheduleRule.objects.create(pk=60, display_mode='seasonal', category='annual_vaccination', name='인플루엔자(독감)',
                                               round_no=0, age_from=6, age_unit='month')
 
     def setUp(self):
@@ -157,10 +157,18 @@ class ProductScheduleTests(ScheduleTestBase):
     # 별도 테스트 DB에서만 기준 CSV를 읽어 실제 회차와 그룹을 검증
     @classmethod
     def setUpTestData(cls):
-        path = Path(__file__).parent / 'data' / 'mompa_schedule_rule_v0.2.csv'
+        path = Path(__file__).parent / 'data' / 'mompa_schedule_rule_guide_v0.4.csv'
         with open(path, encoding='utf-8-sig') as file:
+            # 가이드의 첫 두 행은 설명입니다. 화면 테스트에는 연령과 표시 조건만 사용합니다.
+            next(file)
+            next(file)
             for row in csv.DictReader(file):
-                ScheduleRule.objects.create(**{key: value or None for key, value in row.items()})
+                ScheduleRule.objects.create(
+                    rule_id=row['rule_id'], category=row['category'], name=row['name'], round_no=row['round_no'],
+                    age_from=row['recommended_age_from'] or None, age_to=row['recommended_age_to'] or None,
+                    age_unit=row['recommended_age_unit'] or None, display_mode=row['display_mode'],
+                    selection_group=row['selection_group'] or None,
+                )
 
     def setUp(self):
         super().setUp()
